@@ -4,13 +4,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use quosep_qci::{Circuit, Gate, GateOperation, Operation, ValidationError};
-use quosep_qproof_catalog::{match_pattern, GateSymbol, RuleId};
+use quosep_qproof_catalog::{
+    match_pattern, ControlledRuleDescriptor, GateSymbol, RuleId, CONTROLLED_SWAP_RULE_V1,
+};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub const FINGERPRINT_VERSION: u32 = 1;
 pub const SHRINK_ALGORITHM_VERSION: u32 = 2;
-pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "7b513c301898746619b79efb2e2cab9d83ce680c";
+pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "33709739a09e5a11d85aefd09dbf40138244a585";
 
 /// Caller-owned predicate that decides whether a candidate preserves the target failure.
 pub trait FailureOracle {
@@ -336,7 +338,7 @@ pub struct ProofRewriteCandidate {
     pub source_revision: &'static str,
     pub theorem_ref: &'static str,
     pub context_theorem_ref: &'static str,
-    pub replacement: GateOperation,
+    pub replacement: Vec<GateOperation>,
 }
 
 /// Result of scanning a circuit for QProof-backed local rewrite proposals.
@@ -353,17 +355,12 @@ pub struct ProofRewriteScan {
 /// accepting any candidate.
 pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, ShrinkError> {
     circuit.validate()?;
-    if !supports_qproof_v1_context(circuit) {
+    let Some(context_kind) = qproof_v1_context_kind(circuit) else {
         return Ok(ProofRewriteScan {
             context_status: ProofContextStatus::Unavailable,
             candidates: Vec::new(),
         });
-    }
-
-    let controlled = circuit
-        .operations
-        .iter()
-        .any(|operation| matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty()));
+    };
     let mut candidates = Vec::new();
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
@@ -372,6 +369,26 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         else {
             continue;
         };
+        if left.op_id.is_some() || right.op_id.is_some() {
+            continue;
+        }
+
+        if context_kind == ProofContextKind::ControlledSwap {
+            if matches_controlled_swap_pair(left, right) {
+                let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
+                candidates.push(ProofRewriteCandidate {
+                    source_indices: [index, index + 1],
+                    rule_id: descriptor.id,
+                    rule_version: descriptor.version,
+                    catalog_revision: quosep_qproof_catalog::CATALOG_REVISION,
+                    source_revision: QPROOF_CATALOG_SOURCE_REVISION,
+                    theorem_ref: descriptor.theorem_ref,
+                    context_theorem_ref: descriptor.circuit_context_theorem_ref,
+                    replacement: Vec::new(),
+                });
+            }
+            continue;
+        }
         if left.targets.len() != 1
             || right.targets.len() != 1
             || left.targets[0] != right.targets[0]
@@ -395,10 +412,14 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         let Some(replacement_gate) = qci_gate(replacement_symbol) else {
             continue;
         };
-        let context_theorem_ref = if controlled {
-            descriptor.controlled_circuit_context_theorem_ref
-        } else {
-            descriptor.circuit_context_theorem_ref
+        let context_theorem_ref = match context_kind {
+            ProofContextKind::SingleQubit { controlled: true } => {
+                descriptor.controlled_circuit_context_theorem_ref
+            }
+            ProofContextKind::SingleQubit { controlled: false } => {
+                descriptor.circuit_context_theorem_ref
+            }
+            ProofContextKind::ControlledSwap => unreachable!("handled above"),
         };
         if context_theorem_ref.is_empty() {
             continue;
@@ -414,7 +435,7 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
             source_revision: QPROOF_CATALOG_SOURCE_REVISION,
             theorem_ref: descriptor.theorem_ref,
             context_theorem_ref,
-            replacement,
+            replacement: vec![replacement],
         });
     }
 
@@ -424,22 +445,80 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
     })
 }
 
-fn supports_qproof_v1_context(circuit: &Circuit) -> bool {
-    circuit.num_qubits > 0
-        && circuit.num_clbits == 0
-        && circuit.required_features.is_empty()
-        && circuit.optional_features.is_empty()
-        && circuit.operations.iter().all(|operation| {
-            let Operation::Gate(gate) = operation else {
-                return false;
-            };
-            gate.targets.len() == 1
-                && gate.params.is_empty()
-                && matches!(
-                    gate.gate,
-                    Gate::I | Gate::X | Gate::Y | Gate::Z | Gate::H | Gate::S | Gate::Sdg
-                )
-        })
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProofContextKind {
+    SingleQubit { controlled: bool },
+    ControlledSwap,
+}
+
+fn qproof_v1_context_kind(circuit: &Circuit) -> Option<ProofContextKind> {
+    if circuit.num_qubits == 0
+        || circuit.num_clbits != 0
+        || !circuit.required_features.is_empty()
+        || !circuit.optional_features.is_empty()
+    {
+        return None;
+    }
+
+    if circuit.operations.iter().all(|operation| {
+        let Operation::Gate(gate) = operation else {
+            return false;
+        };
+        gate.targets.len() == 2 && gate.gate == Gate::Swap && gate.params.is_empty()
+    }) {
+        return Some(ProofContextKind::ControlledSwap);
+    }
+
+    if circuit.operations.iter().all(|operation| {
+        let Operation::Gate(gate) = operation else {
+            return false;
+        };
+        gate.targets.len() == 1
+            && gate.params.is_empty()
+            && matches!(
+                gate.gate,
+                Gate::I
+                    | Gate::X
+                    | Gate::Y
+                    | Gate::Z
+                    | Gate::H
+                    | Gate::S
+                    | Gate::Sdg
+                    | Gate::T
+                    | Gate::Tdg
+            )
+    }) {
+        let controlled = circuit.operations.iter().any(
+            |operation| matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty()),
+        );
+        return Some(ProofContextKind::SingleQubit { controlled });
+    }
+
+    None
+}
+
+/// Checks QCI's structural preconditions for the controlled-SWAP cancellation rule.
+fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> bool {
+    if left.gate != Gate::Swap
+        || right.gate != Gate::Swap
+        || left.targets.len() != 2
+        || right.targets.len() != 2
+        || left.targets != right.targets
+        || left.controls != right.controls
+        || !left.params.is_empty()
+        || !right.params.is_empty()
+    {
+        return false;
+    }
+    let first = left.targets[0];
+    let second = left.targets[1];
+    if first == second {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    left.controls.iter().all(|control| {
+        control.qubit != first && control.qubit != second && seen.insert(control.qubit)
+    })
 }
 
 fn qproof_gate_symbol(gate: Gate) -> Option<GateSymbol> {
@@ -451,6 +530,8 @@ fn qproof_gate_symbol(gate: Gate) -> Option<GateSymbol> {
         Gate::H => GateSymbol::H,
         Gate::S => GateSymbol::S,
         Gate::Sdg => GateSymbol::Sdg,
+        Gate::T => GateSymbol::T,
+        Gate::Tdg => GateSymbol::Tdg,
         _ => return None,
     })
 }
@@ -464,6 +545,8 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
         GateSymbol::H => Gate::H,
         GateSymbol::S => Gate::S,
         GateSymbol::Sdg => Gate::Sdg,
+        GateSymbol::T => Gate::T,
+        GateSymbol::Tdg => Gate::Tdg,
     })
 }
 
@@ -696,7 +779,10 @@ fn shrink_impl(
                     let mut candidate = current.clone();
                     candidate
                         .operations
-                        .splice(start..=end, [Operation::Gate(proposal.replacement.clone())]);
+                        .splice(
+                            start..=end,
+                            proposal.replacement.iter().cloned().map(Operation::Gate),
+                        );
                     let reduction = ReductionKind::ProofRewrite {
                         source_indices: proposal.source_indices,
                         rule_id: proposal.rule_id,
