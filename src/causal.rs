@@ -116,6 +116,8 @@ pub fn analyze_causal_cone(
 
     let mut live_qubits: HashSet<u32> = outputs.qubits.iter().copied().collect();
     let mut live_clbits: HashSet<u32> = outputs.clbits.iter().copied().collect();
+    let mut cone_qubits: HashSet<u32> = live_qubits.clone();
+    let mut cone_clbits: HashSet<u32> = live_clbits.clone();
     let mut included = Vec::new();
 
     for (index, operation) in circuit.operations.iter().enumerate().rev() {
@@ -126,6 +128,8 @@ pub fn analyze_causal_cone(
                 if touches_live {
                     live_qubits.extend(gate.targets.iter().copied());
                     live_qubits.extend(gate.controls.iter().map(|control| control.qubit));
+                    cone_qubits.extend(gate.targets.iter().copied());
+                    cone_qubits.extend(gate.controls.iter().map(|control| control.qubit));
                 }
                 touches_live
             }
@@ -134,6 +138,8 @@ pub fn analyze_causal_cone(
                 let quantum_is_live = live_qubits.contains(qubit);
                 if classical_is_live || quantum_is_live {
                     live_qubits.insert(*qubit);
+                    cone_qubits.insert(*qubit);
+                    cone_clbits.insert(*target);
                     // If the measured quantum wire itself is observable after
                     // measurement, conservatively retain the classical result too.
                     if quantum_is_live {
@@ -148,6 +154,7 @@ pub fn analyze_causal_cone(
                 if live_qubits.contains(qubit) {
                     // Reset produces |0>, independent of the incoming state.
                     live_qubits.remove(qubit);
+                    cone_qubits.insert(*qubit);
                     true
                 } else {
                     false
@@ -161,8 +168,10 @@ pub fn analyze_causal_cone(
                 };
                 if touches_live && qubits.is_empty() {
                     live_qubits.extend(0..circuit.num_qubits);
+                    cone_qubits.extend(0..circuit.num_qubits);
                 } else if touches_live {
                     live_qubits.extend(qubits.iter().copied());
+                    cone_qubits.extend(qubits.iter().copied());
                 }
                 touches_live
             }
@@ -174,8 +183,8 @@ pub fn analyze_causal_cone(
     }
 
     included.reverse();
-    let mut qubits: Vec<_> = live_qubits.into_iter().collect();
-    let mut clbits: Vec<_> = live_clbits.into_iter().collect();
+    let mut qubits: Vec<_> = cone_qubits.into_iter().collect();
+    let mut clbits: Vec<_> = cone_clbits.into_iter().collect();
     qubits.sort_unstable();
     clbits.sort_unstable();
 
