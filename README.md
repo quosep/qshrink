@@ -53,6 +53,37 @@ Ok(())
 }
 ```
 
+
+## Causal cone analysis
+
+QShrink exposes a conservative backward causal-cone analyzer for explicitly selected
+quantum and classical outputs. It follows gate targets and controls, connects
+measurement results to their measured qubits, and treats reset as a dependency
+boundary because the post-reset state is independent of the incoming state.
+
+```rust
+use quosep_qci::Circuit;
+use quosep_qshrink::causal::{analyze_causal_cone, CausalConeOutputs};
+
+let circuit = Circuit::new(2);
+let cone = analyze_causal_cone(
+    &circuit,
+    &CausalConeOutputs {
+        qubits: vec![0],
+        clbits: vec![],
+    },
+)?;
+let candidate = cone.reduced_circuit(&circuit);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+The returned operation indices are in circuit order. `reduced_circuit` preserves
+register sizes and indices, removing only operations outside the selected cone.
+Circuits with required or optional feature metadata fall back to the complete
+circuit and report `complete = false`. This is an analysis result, not a proof
+that a reduction preserves a caller's failure condition: candidates must still
+be evaluated by the configured `FailureOracle` before acceptance.
+
 ## Validation
 
 ```sh
