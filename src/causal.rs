@@ -1,0 +1,294 @@
+//! Conservative backward causal-cone analysis for QCI 1.0 circuits.
+//!
+//! The analyzer identifies operations that may influence explicitly selected
+//! quantum or classical outputs. Its reduced circuit is only a candidate:
+//! callers must still validate semantic preservation with their FailureOracle.
+
+use std::collections::HashSet;
+
+use quosep_qci::{Circuit, Operation, ValidationError};
+use thiserror::Error;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CausalConeOutputs {
+    /// Quantum state wires whose final values are observable.
+    pub qubits: Vec<u32>,
+    /// Classical result bits whose final values are observable.
+    pub clbits: Vec<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CausalConeLimitation {
+    UnsupportedCircuitFeatures,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CausalCone {
+    /// Operation indices in ascending circuit order.
+    pub operations: Vec<usize>,
+    /// Sorted quantum wires in the transitive dependency closure.
+    pub qubits: Vec<u32>,
+    /// Sorted classical wires in the transitive dependency closure.
+    pub clbits: Vec<u32>,
+    /// False means the analyzer encountered semantics it does not model.
+    pub complete: bool,
+    pub limitations: Vec<CausalConeLimitation>,
+}
+
+impl CausalCone {
+    /// Build a candidate containing only operations in this cone.
+    ///
+    /// Register sizes and indices are intentionally preserved. This keeps
+    /// output references stable and avoids silently changing circuit metadata.
+    /// The caller must run its failure oracle before accepting the candidate.
+    pub fn reduced_circuit(&self, circuit: &Circuit) -> Circuit {
+        let keep: HashSet<usize> = self.operations.iter().copied().collect();
+        let mut candidate = circuit.clone();
+        candidate.operations = circuit
+            .operations
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| keep.contains(index))
+            .map(|(_, operation)| operation.clone())
+            .collect();
+        candidate
+    }
+
+    pub fn contains_operation(&self, index: usize) -> bool {
+        self.operations.binary_search(&index).is_ok()
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum CausalConeError {
+    #[error("invalid input circuit: {0}")]
+    InvalidCircuit(#[from] ValidationError),
+    #[error("output qubit {qubit} is outside 0..{count}")]
+    OutputQubitOutOfRange { qubit: u32, count: u32 },
+    #[error("output classical bit {bit} is outside 0..{count}")]
+    OutputClbitOutOfRange { bit: u32, count: u32 },
+}
+
+/// Analyze the backward causal cone of explicitly selected outputs.
+///
+/// The analysis is conservative:
+/// - any gate touching a live target or control becomes live, and all of its
+///   operands become live;
+/// - measurement links live classical outputs to their measured qubits;
+/// - reset cuts dependencies on the pre-reset quantum state;
+/// - barriers are retained when they touch a live wire;
+/// - circuits declaring required or optional features are returned unchanged,
+///   because feature-specific semantics are outside this analyzer's scope.
+pub fn analyze_causal_cone(
+    circuit: &Circuit,
+    outputs: &CausalConeOutputs,
+) -> Result<CausalCone, CausalConeError> {
+    circuit.validate()?;
+
+    for &qubit in &outputs.qubits {
+        if qubit >= circuit.num_qubits {
+            return Err(CausalConeError::OutputQubitOutOfRange {
+                qubit,
+                count: circuit.num_qubits,
+            });
+        }
+    }
+    for &bit in &outputs.clbits {
+        if bit >= circuit.num_clbits {
+            return Err(CausalConeError::OutputClbitOutOfRange {
+                bit,
+                count: circuit.num_clbits,
+            });
+        }
+    }
+
+    // Unknown feature semantics invalidate any attempt to prove an operation
+    // irrelevant. Preserve the entire circuit rather than guessing.
+    if !circuit.required_features.is_empty() || !circuit.optional_features.is_empty() {
+        return Ok(CausalCone {
+            operations: (0..circuit.operations.len()).collect(),
+            qubits: (0..circuit.num_qubits).collect(),
+            clbits: (0..circuit.num_clbits).collect(),
+            complete: false,
+            limitations: vec![CausalConeLimitation::UnsupportedCircuitFeatures],
+        });
+    }
+
+    let mut live_qubits: HashSet<u32> = outputs.qubits.iter().copied().collect();
+    let mut live_clbits: HashSet<u32> = outputs.clbits.iter().copied().collect();
+    let mut included = Vec::new();
+
+    for (index, operation) in circuit.operations.iter().enumerate().rev() {
+        let is_live = match operation {
+            Operation::Gate(gate) => {
+                let touches_live = gate.targets.iter().any(|q| live_qubits.contains(q))
+                    || gate.controls.iter().any(|control| live_qubits.contains(&control.qubit));
+                if touches_live {
+                    live_qubits.extend(gate.targets.iter().copied());
+                    live_qubits.extend(gate.controls.iter().map(|control| control.qubit));
+                }
+                touches_live
+            }
+            Operation::Measure { qubit, target, .. } => {
+                let classical_is_live = live_clbits.remove(target);
+                let quantum_is_live = live_qubits.contains(qubit);
+                if classical_is_live || quantum_is_live {
+                    live_qubits.insert(*qubit);
+                    // If the measured quantum wire itself is observable after
+                    // measurement, conservatively retain the classical result too.
+                    if quantum_is_live {
+                        live_clbits.insert(*target);
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+            Operation::Reset { qubit, .. } => {
+                if live_qubits.contains(qubit) {
+                    // Reset produces |0>, independent of the incoming state.
+                    live_qubits.remove(qubit);
+                    true
+                } else {
+                    false
+                }
+            }
+            Operation::Barrier { qubits, .. } => {
+                let touches_live = if qubits.is_empty() {
+                    !live_qubits.is_empty()
+                } else {
+                    qubits.iter().any(|q| live_qubits.contains(q))
+                };
+                if touches_live && qubits.is_empty() {
+                    live_qubits.extend(0..circuit.num_qubits);
+                } else if touches_live {
+                    live_qubits.extend(qubits.iter().copied());
+                }
+                touches_live
+            }
+        };
+
+        if is_live {
+            included.push(index);
+        }
+    }
+
+    included.reverse();
+    let mut qubits: Vec<_> = live_qubits.into_iter().collect();
+    let mut clbits: Vec<_> = live_clbits.into_iter().collect();
+    qubits.sort_unstable();
+    clbits.sort_unstable();
+
+    Ok(CausalCone {
+        operations: included,
+        qubits,
+        clbits,
+        complete: true,
+        limitations: Vec::new(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quosep_qci::{Control, Gate, GateOperation};
+
+    #[test]
+    fn backward_cone_tracks_entangling_and_control_dependencies() {
+        let mut circuit = Circuit::new(3);
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        let mut cnot = GateOperation::new(Gate::X, vec![1]);
+        cnot.controls.push(Control { qubit: 0, value: true });
+        circuit.operations.push(Operation::Gate(cnot));
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![2])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs { qubits: vec![1], clbits: vec![] },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![0, 1]);
+        assert_eq!(cone.qubits, vec![0, 1]);
+        assert!(cone.complete);
+        assert_eq!(cone.reduced_circuit(&circuit).operations.len(), 2);
+    }
+
+    #[test]
+    fn classical_output_tracks_measurement_and_quantum_predecessors() {
+        let mut circuit = Circuit::new(2);
+        circuit.num_clbits = 1;
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        circuit.operations.push(Operation::Measure { qubit: 0, target: 0, op_id: None });
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![1])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs { qubits: vec![], clbits: vec![0] },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![0, 1]);
+        assert_eq!(cone.qubits, vec![0]);
+        assert_eq!(cone.clbits, vec![0]);
+    }
+
+    #[test]
+    fn reset_cuts_pre_reset_quantum_dependencies() {
+        let mut circuit = Circuit::new(1);
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
+        circuit.operations.push(Operation::Reset { qubit: 0, op_id: None });
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs { qubits: vec![0], clbits: vec![] },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![1, 2]);
+    }
+
+    #[test]
+    fn unsupported_feature_metadata_falls_back_to_the_entire_circuit() {
+        let mut circuit = Circuit::new(2);
+        circuit.required_features.push("dynamic.classical_if".into());
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs { qubits: vec![0], clbits: vec![] },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![0, 1]);
+        assert!(!cone.complete);
+        assert_eq!(cone.limitations, vec![CausalConeLimitation::UnsupportedCircuitFeatures]);
+    }
+
+    #[test]
+    fn output_indices_are_validated() {
+        let circuit = Circuit::new(1);
+        assert!(matches!(
+            analyze_causal_cone(&circuit, &CausalConeOutputs { qubits: vec![1], clbits: vec![] }),
+            Err(CausalConeError::OutputQubitOutOfRange { .. })
+        ));
+    }
+
+    #[test]
+    fn empty_barrier_is_treated_as_referencing_all_qubits() {
+        let mut circuit = Circuit::new(2);
+        circuit.operations.push(Operation::Barrier { qubits: vec![], op_id: None });
+        circuit.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs { qubits: vec![1], clbits: vec![] },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![0, 1]);
+        assert_eq!(cone.qubits, vec![0, 1]);
+    }
+}
