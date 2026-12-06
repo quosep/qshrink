@@ -374,8 +374,7 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
             continue;
         }
 
-        if context_kind == ProofContextKind::ControlledSwap {
-            if matches_controlled_swap_pair(left, right) {
+        if matches_controlled_swap_pair(left, right) {
                 let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
                 if descriptor.equivalence != EquivalenceKind::ExactOperator {
                     continue;
@@ -390,7 +389,6 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
                     context_theorem_ref: descriptor.circuit_context_theorem_ref,
                     replacement: Vec::new(),
                 });
-            }
             continue;
         }
         if left.targets.len() != 1
@@ -416,14 +414,10 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         let Some(replacement_gate) = qci_gate(replacement_symbol) else {
             continue;
         };
-        let context_theorem_ref = match context_kind {
-            ProofContextKind::SingleQubit { controlled: true } => {
-                descriptor.controlled_circuit_context_theorem_ref
-            }
-            ProofContextKind::SingleQubit { controlled: false } => {
-                descriptor.circuit_context_theorem_ref
-            }
-            ProofContextKind::ControlledSwap => unreachable!("handled above"),
+        let context_theorem_ref = if left.controls.is_empty() {
+            descriptor.circuit_context_theorem_ref
+        } else {
+            descriptor.controlled_circuit_context_theorem_ref
         };
         if context_theorem_ref.is_empty() {
             continue;
@@ -451,8 +445,7 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ProofContextKind {
-    SingleQubit { controlled: bool },
-    ControlledSwap,
+    UnitaryGateSequence,
 }
 
 fn qproof_v1_context_kind(circuit: &Circuit) -> Option<ProofContextKind> {
@@ -460,45 +453,14 @@ fn qproof_v1_context_kind(circuit: &Circuit) -> Option<ProofContextKind> {
         || circuit.num_clbits != 0
         || !circuit.required_features.is_empty()
         || !circuit.optional_features.is_empty()
+        || !circuit
+            .operations
+            .iter()
+            .all(|operation| matches!(operation, Operation::Gate(_)))
     {
         return None;
     }
-
-    if circuit.operations.iter().all(|operation| {
-        let Operation::Gate(gate) = operation else {
-            return false;
-        };
-        gate.targets.len() == 2 && gate.gate == Gate::Swap && gate.params.is_empty()
-    }) {
-        return Some(ProofContextKind::ControlledSwap);
-    }
-
-    if circuit.operations.iter().all(|operation| {
-        let Operation::Gate(gate) = operation else {
-            return false;
-        };
-        gate.targets.len() == 1
-            && gate.params.is_empty()
-            && matches!(
-                gate.gate,
-                Gate::I
-                    | Gate::X
-                    | Gate::Y
-                    | Gate::Z
-                    | Gate::H
-                    | Gate::S
-                    | Gate::Sdg
-                    | Gate::T
-                    | Gate::Tdg
-            )
-    }) {
-        let controlled = circuit.operations.iter().any(
-            |operation| matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty()),
-        );
-        return Some(ProofContextKind::SingleQubit { controlled });
-    }
-
-    None
+    Some(ProofContextKind::UnitaryGateSequence)
 }
 
 /// Checks QCI's structural preconditions for the controlled-SWAP cancellation rule.
