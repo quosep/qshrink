@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use quosep_qci::{Circuit, Gate, GateOperation, Operation, ValidationError};
 use quosep_qproof_catalog::{
-    match_pattern, ControlledRuleDescriptor, GateSymbol, RuleId, CONTROLLED_SWAP_RULE_V1,
+    match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
+    CONTROLLED_SWAP_RULE_V1,
 };
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -376,6 +377,9 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         if context_kind == ProofContextKind::ControlledSwap {
             if matches_controlled_swap_pair(left, right) {
                 let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                    continue;
+                }
                 candidates.push(ProofRewriteCandidate {
                     source_indices: [index, index + 1],
                     rule_id: descriptor.id,
