@@ -1610,11 +1610,11 @@ mod tests {
         assert_eq!(result.status, CompletionStatus::OneMinimal);
         assert_eq!(result.circuit.operations.len(), 1);
         assert!(matches!(
-            result.circuit.operations[0],
+            &result.circuit.operations[0],
             Operation::Gate(GateOperation { gate: Gate::H, .. })
         ));
         assert!(result.trace.iter().any(|entry| matches!(
-            entry.reduction,
+            &entry.reduction,
             ReductionKind::CausalCone { .. } if entry.accepted
         )));
     }
