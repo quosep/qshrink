@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub const FINGERPRINT_VERSION: u32 = 1;
-pub const SHRINK_ALGORITHM_VERSION: u32 = 3;
+pub const SHRINK_ALGORITHM_VERSION: u32 = 4;
 pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "3ec839aac53214cc8e818aa6cec03d0d3b8f782a";
 
 /// Caller-owned predicate that decides whether a candidate preserves the target failure.
