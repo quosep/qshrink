@@ -395,9 +395,23 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
             || right.targets.len() != 1
             || left.targets[0] != right.targets[0]
             || left.controls != right.controls
-            || !left.params.is_empty()
-            || !right.params.is_empty()
         {
+            continue;
+        }
+        let is_rotation = matches!(left.gate, Gate::Rx | Gate::Ry | Gate::Rz);
+        if is_rotation {
+            if left.gate != right.gate
+                || left.params.len() != 1
+                || right.params.len() != 1
+                || left.params[0].parameter_type != ParameterType::AngleF64Rad
+                || right.params[0].parameter_type != ParameterType::AngleF64Rad
+                || !left.params[0].value.is_finite()
+                || !right.params[0].value.is_finite()
+                || right.params[0].value != -left.params[0].value
+            {
+                continue;
+            }
+        } else if !left.params.is_empty() || !right.params.is_empty() {
             continue;
         }
 
@@ -411,6 +425,9 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         else {
             continue;
         };
+        if descriptor.equivalence != EquivalenceKind::ExactOperator {
+            continue;
+        }
         let Some(replacement_gate) = qci_gate(replacement_symbol) else {
             continue;
         };
@@ -498,6 +515,9 @@ fn qproof_gate_symbol(gate: Gate) -> Option<GateSymbol> {
         Gate::Sdg => GateSymbol::Sdg,
         Gate::T => GateSymbol::T,
         Gate::Tdg => GateSymbol::Tdg,
+        Gate::Rx => GateSymbol::Rx,
+        Gate::Ry => GateSymbol::Ry,
+        Gate::Rz => GateSymbol::Rz,
         _ => return None,
     })
 }
@@ -513,6 +533,9 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
         GateSymbol::Sdg => Gate::Sdg,
         GateSymbol::T => Gate::T,
         GateSymbol::Tdg => Gate::Tdg,
+        GateSymbol::Rx => Gate::Rx,
+        GateSymbol::Ry => Gate::Ry,
+        GateSymbol::Rz => Gate::Rz,
     })
 }
 
@@ -1579,6 +1602,60 @@ mod tests {
                 ..
             } if entry.accepted
         )));
+    }
+
+    #[test]
+    fn proof_rewrite_scan_supports_exact_inverse_rotation_parameters() {
+        for (gate, rule_id) in [
+            (Gate::Rx, RuleId::RotationXInverse),
+            (Gate::Ry, RuleId::RotationYInverse),
+            (Gate::Rz, RuleId::RotationZInverse),
+        ] {
+            for (left_angle, right_angle) in [(0.625, -0.625), (-0.625, 0.625)] {
+                let mut left = GateOperation::new(gate, vec![1]);
+                left.controls.push(Control {
+                    qubit: 0,
+                    value: true,
+                });
+                left.params.push(quosep_qci::Parameter {
+                    parameter_type: ParameterType::AngleF64Rad,
+                    value: left_angle,
+                });
+                let mut right = GateOperation::new(gate, vec![1]);
+                right.controls = left.controls.clone();
+                right.params.push(quosep_qci::Parameter {
+                    parameter_type: ParameterType::AngleF64Rad,
+                    value: right_angle,
+                });
+                let mut circuit = Circuit::new(2);
+                circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+
+                let scan = proof_rewrite_candidates(&circuit).unwrap();
+                assert_eq!(scan.context_status, ProofContextStatus::Verified);
+                assert_eq!(scan.candidates.len(), 1);
+                assert_eq!(scan.candidates[0].rule_id, rule_id);
+                assert_eq!(scan.candidates[0].replacement[0].gate, Gate::I);
+                assert_eq!(
+                    scan.candidates[0].replacement[0].controls[0].value,
+                    true
+                );
+            }
+
+            let mut left = GateOperation::new(gate, vec![0]);
+            left.params.push(quosep_qci::Parameter {
+                parameter_type: ParameterType::AngleF64Rad,
+                value: 0.625,
+            });
+            let mut right = GateOperation::new(gate, vec![0]);
+            right.params.push(quosep_qci::Parameter {
+                parameter_type: ParameterType::AngleF64Rad,
+                value: -0.5,
+            });
+            let mut circuit = Circuit::new(1);
+            circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+            let scan = proof_rewrite_candidates(&circuit).unwrap();
+            assert!(scan.candidates.is_empty());
+        }
     }
 
     #[test]
