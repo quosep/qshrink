@@ -375,20 +375,20 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         }
 
         if matches_controlled_swap_pair(left, right) {
-                let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
-                if descriptor.equivalence != EquivalenceKind::ExactOperator {
-                    continue;
-                }
-                candidates.push(ProofRewriteCandidate {
-                    source_indices: [index, index + 1],
-                    rule_id: descriptor.id,
-                    rule_version: descriptor.version,
-                    catalog_revision: quosep_qproof_catalog::CATALOG_REVISION,
-                    source_revision: QPROOF_CATALOG_SOURCE_REVISION,
-                    theorem_ref: descriptor.theorem_ref,
-                    context_theorem_ref: descriptor.circuit_context_theorem_ref,
-                    replacement: Vec::new(),
-                });
+            let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
+            if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                continue;
+            }
+            candidates.push(ProofRewriteCandidate {
+                source_indices: [index, index + 1],
+                rule_id: descriptor.id,
+                rule_version: descriptor.version,
+                catalog_revision: quosep_qproof_catalog::CATALOG_REVISION,
+                source_revision: QPROOF_CATALOG_SOURCE_REVISION,
+                theorem_ref: descriptor.theorem_ref,
+                context_theorem_ref: descriptor.circuit_context_theorem_ref,
+                replacement: Vec::new(),
+            });
             continue;
         }
         if left.targets.len() != 1
