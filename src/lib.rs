@@ -777,12 +777,10 @@ fn shrink_impl(
                 for proposal in scan.candidates {
                     let [start, end] = proposal.source_indices;
                     let mut candidate = current.clone();
-                    candidate
-                        .operations
-                        .splice(
-                            start..=end,
-                            proposal.replacement.iter().cloned().map(Operation::Gate),
-                        );
+                    candidate.operations.splice(
+                        start..=end,
+                        proposal.replacement.iter().cloned().map(Operation::Gate),
+                    );
                     let reduction = ReductionKind::ProofRewrite {
                         source_indices: proposal.source_indices,
                         rule_id: proposal.rule_id,
@@ -1531,10 +1529,7 @@ mod tests {
         let scan = proof_rewrite_candidates(&circuit).unwrap();
         assert_eq!(scan.context_status, ProofContextStatus::Verified);
         assert_eq!(scan.candidates.len(), 1);
-        assert_eq!(
-            scan.candidates[0].rule_id,
-            RuleId::ControlledSwapInvolution
-        );
+        assert_eq!(scan.candidates[0].rule_id, RuleId::ControlledSwapInvolution);
         assert!(scan.candidates[0].replacement.is_empty());
         assert_eq!(
             scan.candidates[0].context_theorem_ref,
