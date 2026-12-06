@@ -124,7 +124,10 @@ pub fn analyze_causal_cone(
         let is_live = match operation {
             Operation::Gate(gate) => {
                 let touches_live = gate.targets.iter().any(|q| live_qubits.contains(q))
-                    || gate.controls.iter().any(|control| live_qubits.contains(&control.qubit));
+                    || gate
+                        .controls
+                        .iter()
+                        .any(|control| live_qubits.contains(&control.qubit));
                 if touches_live {
                     live_qubits.extend(gate.targets.iter().copied());
                     live_qubits.extend(gate.controls.iter().map(|control| control.qubit));
