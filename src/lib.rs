@@ -119,6 +119,10 @@ pub enum TerminationReason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReductionKind {
     Baseline,
+    CausalCone {
+        output_qubits: Vec<u32>,
+        output_clbits: Vec<u32>,
+    },
     DeleteRange {
         start: usize,
         end: usize,
@@ -185,6 +189,8 @@ pub struct ShrinkResult {
 pub enum ShrinkError {
     #[error("invalid input circuit: {0}")]
     InvalidInput(#[from] ValidationError),
+    #[error("causal cone analysis failed: {0}")]
+    CausalCone(#[from] causal::CausalConeError),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -465,7 +471,27 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
 ///
 /// Range deletion is a search heuristic. A completed result additionally checks every
 /// single-operation deletion and every single currently-unused-qubit removal.
+/// Shrink using the existing operators without an output-directed causal pre-pass.
 pub fn shrink(request: ShrinkRequest<'_>) -> Result<ShrinkResult, ShrinkError> {
+    shrink_impl(request, None)
+}
+
+/// Shrink after proposing an output-directed causal-cone reduction.
+///
+/// The original circuit is evaluated first. The cone-reduced candidate is then
+/// accepted only if the same FailureOracle returns FAIL. If it does not, normal
+/// shrinking continues from the original circuit.
+pub fn shrink_with_causal_cone(
+    request: ShrinkRequest<'_>,
+    outputs: &causal::CausalConeOutputs,
+) -> Result<ShrinkResult, ShrinkError> {
+    shrink_impl(request, Some(outputs))
+}
+
+fn shrink_impl(
+    request: ShrinkRequest<'_>,
+    causal_outputs: Option<&causal::CausalConeOutputs>,
+) -> Result<ShrinkResult, ShrinkError> {
     request.circuit.validate()?;
     let original = request.circuit.clone();
     let original_fingerprint = circuit_fingerprint(&original);
@@ -537,6 +563,45 @@ pub fn shrink(request: ShrinkRequest<'_>) -> Result<ShrinkResult, ShrinkError> {
     }
 
     let mut current = original;
+
+    if let Some(outputs) = causal_outputs {
+        let cone = causal::analyze_causal_cone(&current, outputs)?;
+        let candidate = cone.reduced_circuit(&current);
+        if candidate != current {
+            match state.test_candidate(
+                &candidate,
+                ReductionKind::CausalCone {
+                    output_qubits: outputs.qubits.clone(),
+                    output_clbits: outputs.clbits.clone(),
+                },
+            ) {
+                Ok(OracleOutcome::Fail) => current = candidate,
+                Ok(OracleOutcome::Pass) => {}
+                Ok(OracleOutcome::Inconclusive { .. }) => {
+                    return Ok(finish(
+                        current,
+                        original_fingerprint,
+                        Some(OracleOutcome::Fail),
+                        Some(OracleOutcome::Fail),
+                        CompletionStatus::Incomplete,
+                        TerminationReason::InconclusiveDuringFinalCheck,
+                        state,
+                    ));
+                }
+                Err(reason) => {
+                    return Ok(finish(
+                        current,
+                        original_fingerprint,
+                        Some(OracleOutcome::Fail),
+                        Some(OracleOutcome::Fail),
+                        CompletionStatus::Incomplete,
+                        stop_to_termination(reason),
+                        state,
+                    ));
+                }
+            }
+        }
+    }
 
     if state.config.operators.operation_deletion {
         match reduce_ranges(&mut state, &mut current) {
