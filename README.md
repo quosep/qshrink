@@ -60,6 +60,10 @@ QShrink exposes a conservative backward causal-cone analyzer for explicitly sele
 quantum and classical outputs. It follows gate targets and controls, connects
 measurement results to their measured qubits, and treats reset as a dependency
 boundary because the post-reset state is independent of the incoming state.
+Barriers that touch a live wire are retained as scheduling constraints, but
+their other operands do not become quantum-state dependencies: QCI barriers
+have no effect on the ideal state or measurement distribution. Empty barriers
+are treated as applying to all declared qubits for retention purposes.
 
 ```rust
 use quosep_qci::Circuit;
