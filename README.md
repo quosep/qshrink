@@ -1,6 +1,6 @@
 # Quosep QShrink
 
-QShrink minimizes QCI circuits while preserving a caller-defined failure oracle. It has an opt-in proof-aware reduction family backed by the shared QProof v1 catalog, including single-qubit identities (T/Tdg included) and controlled-SWAP cancellation in SWAP-only circuit contexts. These rewrites remain separate from ordinary deletion and still require the failure oracle to reproduce FAIL.
+QShrink minimizes QCI circuits while preserving a caller-defined failure oracle. It has an opt-in proof-aware reduction family backed by the shared QProof v1 catalog, including single-qubit identities (T/Tdg included) and controlled-SWAP cancellation in arbitrary unitary-only QCI circuit contexts. These rewrites remain separate from ordinary deletion and still require the failure oracle to reproduce FAIL.
 
 ## Current status
 
