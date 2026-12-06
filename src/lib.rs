@@ -1566,4 +1566,100 @@ mod tests {
             circuit_fingerprint(&parameterized_b)
         );
     }
+
+    #[test]
+    fn causal_cone_reduction_is_accepted_only_when_failure_is_preserved() {
+        let mut circuit = Circuit::new(2);
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+
+        let mut oracle = |candidate: &Circuit| {
+            if candidate.operations.iter().any(|operation| {
+                matches!(operation, Operation::Gate(gate) if gate.gate == Gate::H)
+            }) {
+                OracleOutcome::Fail
+            } else {
+                OracleOutcome::Pass
+            }
+        };
+        let result = shrink_with_causal_cone(
+            ShrinkRequest {
+                circuit: &circuit,
+                oracle: &mut oracle,
+                config: ShrinkConfig {
+                    operators: ReductionOperators {
+                        operation_deletion: false,
+                        unused_qubit_removal: false,
+                        proof_rewrites: false,
+                    },
+                    ..ShrinkConfig::default()
+                },
+                cancellation: None,
+            },
+            &causal::CausalConeOutputs {
+                qubits: vec![0],
+                clbits: vec![],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(result.status, CompletionStatus::OneMinimal);
+        assert_eq!(result.circuit.operations.len(), 1);
+        assert!(matches!(
+            result.circuit.operations[0],
+            Operation::Gate(GateOperation { gate: Gate::H, .. })
+        ));
+        assert!(result.trace.iter().any(|entry| matches!(
+            entry.reduction,
+            ReductionKind::CausalCone { .. } if entry.accepted
+        )));
+    }
+
+    #[test]
+    fn causal_cone_candidate_is_rejected_when_oracle_does_not_fail() {
+        let mut circuit = Circuit::new(2);
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+
+        let mut oracle = |candidate: &Circuit| {
+            if candidate.operations.len() == 2 {
+                OracleOutcome::Fail
+            } else {
+                OracleOutcome::Pass
+            }
+        };
+        let result = shrink_with_causal_cone(
+            ShrinkRequest {
+                circuit: &circuit,
+                oracle: &mut oracle,
+                config: ShrinkConfig {
+                    operators: ReductionOperators {
+                        operation_deletion: false,
+                        unused_qubit_removal: false,
+                        proof_rewrites: false,
+                    },
+                    ..ShrinkConfig::default()
+                },
+                cancellation: None,
+            },
+            &causal::CausalConeOutputs {
+                qubits: vec![0],
+                clbits: vec![],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(result.status, CompletionStatus::OneMinimal);
+        assert_eq!(result.circuit, circuit);
+        assert_eq!(result.accepted_candidates, 0);
+        assert_eq!(result.rejected_candidates, 1);
+    }
 }
