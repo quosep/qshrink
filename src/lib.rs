@@ -479,8 +479,8 @@ pub fn shrink(request: ShrinkRequest<'_>) -> Result<ShrinkResult, ShrinkError> {
 /// Shrink after proposing an output-directed causal-cone reduction.
 ///
 /// The original circuit is evaluated first. The cone-reduced candidate is then
-/// accepted only if the same FailureOracle returns FAIL. If it does not, normal
-/// shrinking continues from the original circuit.
+/// accepted only if the same FailureOracle returns FAIL. If it returns PASS,
+/// normal shrinking continues from the original circuit; INCONCLUSIVE stops the run.
 pub fn shrink_with_causal_cone(
     request: ShrinkRequest<'_>,
     outputs: &causal::CausalConeOutputs,
