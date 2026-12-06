@@ -57,6 +57,91 @@ impl CausalCone {
     pub fn contains_operation(&self, index: usize) -> bool {
         self.operations.binary_search(&index).is_ok()
     }
+
+    /// Return the operation indices shared by two output cones.
+    ///
+    /// Both operation lists are sorted by circuit order, so this is a linear
+    /// merge rather than a hash-based allocation.
+    pub fn shared_operations(&self, other: &Self) -> Vec<usize> {
+        sorted_intersection(&self.operations, &other.operations)
+    }
+
+    /// Whether the two cones depend on at least one common operation.
+    pub fn intersects(&self, other: &Self) -> bool {
+        let (mut left, mut right) = (0, 0);
+        while left < self.operations.len() && right < other.operations.len() {
+            match self.operations[left].cmp(&other.operations[right]) {
+                std::cmp::Ordering::Less => left += 1,
+                std::cmp::Ordering::Greater => right += 1,
+                std::cmp::Ordering::Equal => return true,
+            }
+        }
+        false
+    }
+
+    /// Combine two cones into the conservative cone for their output union.
+    ///
+    /// The result is complete only when both inputs are complete. This method
+    /// does not claim that either cone is independently sufficient for the
+    /// other's outputs.
+    pub fn union(&self, other: &Self) -> Self {
+        let mut limitations = self.limitations.clone();
+        for limitation in &other.limitations {
+            if !limitations.contains(limitation) {
+                limitations.push(limitation.clone());
+            }
+        }
+
+        Self {
+            operations: sorted_union(&self.operations, &other.operations),
+            qubits: sorted_union(&self.qubits, &other.qubits),
+            clbits: sorted_union(&self.clbits, &other.clbits),
+            complete: self.complete && other.complete,
+            limitations,
+        }
+    }
+}
+
+fn sorted_intersection(left: &[usize], right: &[usize]) -> Vec<usize> {
+    let (mut i, mut j) = (0, 0);
+    let mut result = Vec::new();
+    while i < left.len() && j < right.len() {
+        match left[i].cmp(&right[j]) {
+            std::cmp::Ordering::Less => i += 1,
+            std::cmp::Ordering::Greater => j += 1,
+            std::cmp::Ordering::Equal => {
+                result.push(left[i]);
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    result
+}
+
+fn sorted_union<T: Copy + Ord>(left: &[T], right: &[T]) -> Vec<T> {
+    let (mut i, mut j) = (0, 0);
+    let mut result = Vec::with_capacity(left.len() + right.len());
+    while i < left.len() && j < right.len() {
+        match left[i].cmp(&right[j]) {
+            std::cmp::Ordering::Less => {
+                result.push(left[i]);
+                i += 1;
+            }
+            std::cmp::Ordering::Greater => {
+                result.push(right[j]);
+                j += 1;
+            }
+            std::cmp::Ordering::Equal => {
+                result.push(left[i]);
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    result.extend_from_slice(&left[i..]);
+    result.extend_from_slice(&right[j..]);
+    result
 }
 
 #[derive(Debug, Error)]
@@ -320,6 +405,56 @@ mod tests {
             cone.limitations,
             vec![CausalConeLimitation::UnsupportedCircuitFeatures]
         );
+    }
+
+    #[test]
+    fn cone_union_and_intersection_are_sorted_and_deduplicated() {
+        let left = CausalCone {
+            operations: vec![0, 2, 4],
+            qubits: vec![0, 2],
+            clbits: vec![1],
+            complete: true,
+            limitations: vec![],
+        };
+        let right = CausalCone {
+            operations: vec![1, 2, 4, 5],
+            qubits: vec![1, 2],
+            clbits: vec![1, 3],
+            complete: false,
+            limitations: vec![CausalConeLimitation::UnsupportedCircuitFeatures],
+        };
+
+        assert_eq!(left.shared_operations(&right), vec![2, 4]);
+        assert!(left.intersects(&right));
+        let union = left.union(&right);
+        assert_eq!(union.operations, vec![0, 1, 2, 4, 5]);
+        assert_eq!(union.qubits, vec![0, 1, 2]);
+        assert_eq!(union.clbits, vec![1, 3]);
+        assert!(!union.complete);
+        assert_eq!(
+            union.limitations,
+            vec![CausalConeLimitation::UnsupportedCircuitFeatures]
+        );
+    }
+
+    #[test]
+    fn disjoint_cones_do_not_intersect() {
+        let left = CausalCone {
+            operations: vec![0, 2],
+            qubits: vec![0],
+            clbits: vec![],
+            complete: true,
+            limitations: vec![],
+        };
+        let right = CausalCone {
+            operations: vec![1, 3],
+            qubits: vec![1],
+            clbits: vec![],
+            complete: true,
+            limitations: vec![],
+        };
+        assert!(!left.intersects(&right));
+        assert!(left.shared_operations(&right).is_empty());
     }
 
     #[test]
