@@ -1577,15 +1577,16 @@ mod tests {
             .operations
             .push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
 
-        let mut oracle = |candidate: &Circuit| {
-            if candidate.operations.iter().any(|operation| {
-                matches!(operation, Operation::Gate(gate) if gate.gate == Gate::H)
-            }) {
-                OracleOutcome::Fail
-            } else {
-                OracleOutcome::Pass
-            }
-        };
+        let mut oracle =
+            |candidate: &Circuit| {
+                if candidate.operations.iter().any(
+                    |operation| matches!(operation, Operation::Gate(gate) if gate.gate == Gate::H),
+                ) {
+                    OracleOutcome::Fail
+                } else {
+                    OracleOutcome::Pass
+                }
+            };
         let result = shrink_with_causal_cone(
             ShrinkRequest {
                 circuit: &circuit,
