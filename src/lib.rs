@@ -1635,10 +1635,7 @@ mod tests {
                 assert_eq!(scan.candidates.len(), 1);
                 assert_eq!(scan.candidates[0].rule_id, rule_id);
                 assert_eq!(scan.candidates[0].replacement[0].gate, Gate::I);
-                assert_eq!(
-                    scan.candidates[0].replacement[0].controls[0].value,
-                    true
-                );
+                assert!(scan.candidates[0].replacement[0].controls[0].value);
             }
 
             let mut left = GateOperation::new(gate, vec![0]);
