@@ -4,7 +4,7 @@ QShrink minimizes QCI circuits while preserving a caller-defined failure oracle.
 
 ## Current status
 
-<https://github.com/quosep/qshrink/actions/runs/47613958028> — Rust CI passes formatting, Clippy with warnings denied, and all-target tests, including controlled-SWAP/Tdg proof rewrites and failure-oracle gating.
+<https://github.com/quosep/qshrink/actions/runs/47614214671> — Rust CI passes formatting, Clippy with warnings denied, and all-target tests, including controlled-SWAP/Tdg proof rewrites and failure-oracle gating.
 
 A sample regression fixture is available at [fixtures/differential/qsim-injected-mismatch.toml](fixtures/differential/qsim-injected-mismatch.toml).
 
