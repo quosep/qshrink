@@ -454,6 +454,38 @@ mod tests {
     }
 
     #[test]
+    fn later_measurement_overwrite_shadows_earlier_classical_write() {
+        let mut circuit = Circuit::new(2);
+        circuit.num_clbits = 1;
+        circuit.operations.push(Operation::Measure {
+            qubit: 0,
+            target: 0,
+            op_id: None,
+        });
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+        circuit.operations.push(Operation::Measure {
+            qubit: 1,
+            target: 0,
+            op_id: None,
+        });
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs {
+                qubits: vec![],
+                clbits: vec![0],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![1, 2]);
+        assert_eq!(cone.qubits, vec![1]);
+        assert_eq!(cone.clbits, vec![0]);
+    }
+
+    #[test]
     fn output_indices_are_validated() {
         let circuit = Circuit::new(1);
         assert!(matches!(
