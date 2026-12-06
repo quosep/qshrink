@@ -13,7 +13,7 @@ use thiserror::Error;
 
 pub const FINGERPRINT_VERSION: u32 = 1;
 pub const SHRINK_ALGORITHM_VERSION: u32 = 4;
-pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "3ec839aac53214cc8e818aa6cec03d0d3b8f782a";
+pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "a4570c9eb28a05af1a89f3a7717b02aa3bd8e185";
 
 /// Caller-owned predicate that decides whether a candidate preserves the target failure.
 pub trait FailureOracle {
