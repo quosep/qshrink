@@ -3,7 +3,7 @@ pub mod causal;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use quosep_qci::{Circuit, Gate, GateOperation, Operation, ValidationError};
+use quosep_qci::{Circuit, Gate, GateOperation, Operation, ParameterType, ValidationError};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
     CONTROLLED_SWAP_RULE_V1,
