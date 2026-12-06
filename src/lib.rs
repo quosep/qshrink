@@ -356,7 +356,7 @@ pub struct ProofRewriteScan {
 /// accepting any candidate.
 pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, ShrinkError> {
     circuit.validate()?;
-    let Some(context_kind) = qproof_v1_context_kind(circuit) else {
+    let Some(_context_kind) = qproof_v1_context_kind(circuit) else {
         return Ok(ProofRewriteScan {
             context_status: ProofContextStatus::Unavailable,
             candidates: Vec::new(),
@@ -1487,10 +1487,12 @@ mod tests {
             value: true,
         });
         circuit.operations = vec![
+            Operation::Gate(GateOperation::new(Gate::H, vec![3])),
             Operation::Gate(before),
             Operation::Gate(left),
             Operation::Gate(right),
             Operation::Gate(after),
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
         ];
         let scan = proof_rewrite_candidates(&circuit).unwrap();
         assert_eq!(scan.context_status, ProofContextStatus::Verified);
@@ -1501,6 +1503,30 @@ mod tests {
             scan.candidates[0].context_theorem_ref,
             "Quosep.QProof.controlledSwapInvolutionRule_qci_context"
         );
+    }
+
+    #[test]
+    fn single_qubit_rewrites_are_valid_inside_mixed_unitary_contexts() {
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: true,
+        });
+        let mut circuit = Circuit::new(3);
+        circuit.operations = vec![
+            Operation::Gate(swap),
+            Operation::Gate(GateOperation::new(Gate::X, vec![2])),
+            Operation::Gate(GateOperation::new(Gate::X, vec![2])),
+            Operation::Gate(GateOperation::new(Gate::H, vec![1])),
+        ];
+
+        let scan = proof_rewrite_candidates(&circuit).unwrap();
+        assert_eq!(scan.context_status, ProofContextStatus::Verified);
+        assert_eq!(scan.candidates.len(), 1);
+        assert_eq!(scan.candidates[0].rule_id, RuleId::PauliXInvolution);
+        assert!(scan.candidates[0]
+            .context_theorem_ref
+            .contains("embedded_context"));
     }
 
     #[test]
