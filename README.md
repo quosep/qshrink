@@ -85,6 +85,11 @@ let result = shrink_with_causal_cone(
 
 The returned operation indices are in circuit order. `reduced_circuit` preserves
 register sizes and indices, removing only operations outside the selected cone.
+For separately analyzed outputs, `CausalCone::shared_operations` and
+`CausalCone::intersects` expose common dependencies, while `CausalCone::union`
+combines sorted operation and wire sets without duplicates. A union is marked
+complete only when every input cone is complete.
+
 Circuits with required or optional feature metadata fall back to the complete
 circuit and report `complete = false`. This is an analysis result, not a proof
 that a reduction preserves a caller's failure condition: candidates must still
