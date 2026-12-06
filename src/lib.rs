@@ -1481,7 +1481,7 @@ mod tests {
         let scan = proof_rewrite_candidates(&circuit).unwrap();
         assert_eq!(scan.context_status, ProofContextStatus::Verified);
         assert_eq!(scan.candidates.len(), 1);
-        assert_eq!(scan.candidates[0].replacement.gate, Gate::I);
+        assert_eq!(scan.candidates[0].replacement[0].gate, Gate::I);
         assert_eq!(scan.candidates[0].replacement[0].controls.len(), 2);
         assert!(scan.candidates[0].replacement[0].controls[0].value);
         assert!(!scan.candidates[0].replacement[0].controls[1].value);
