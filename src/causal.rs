@@ -249,19 +249,15 @@ pub fn analyze_causal_cone(
                 }
             }
             Operation::Barrier { qubits, .. } => {
-                let touches_live = if qubits.is_empty() {
+                // QCI defines barriers as scheduling constraints with no
+                // quantum-state effect. Retain a barrier when it constrains a
+                // live wire, but do not turn its other operands into quantum
+                // data dependencies.
+                if qubits.is_empty() {
                     !live_qubits.is_empty()
                 } else {
                     qubits.iter().any(|q| live_qubits.contains(q))
-                };
-                if touches_live && qubits.is_empty() {
-                    live_qubits.extend(0..circuit.num_qubits);
-                    cone_qubits.extend(0..circuit.num_qubits);
-                } else if touches_live {
-                    live_qubits.extend(qubits.iter().copied());
-                    cone_qubits.extend(qubits.iter().copied());
                 }
-                touches_live
             }
         };
 
@@ -473,8 +469,11 @@ mod tests {
     }
 
     #[test]
-    fn empty_barrier_is_treated_as_referencing_all_qubits() {
+    fn empty_barrier_is_retained_without_expanding_quantum_dependencies() {
         let mut circuit = Circuit::new(2);
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
         circuit.operations.push(Operation::Barrier {
             qubits: vec![],
             op_id: None,
@@ -492,7 +491,37 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(cone.operations, vec![0, 1]);
-        assert_eq!(cone.qubits, vec![0, 1]);
+        assert_eq!(cone.operations, vec![1, 2]);
+        assert_eq!(cone.qubits, vec![1]);
+    }
+
+    #[test]
+    fn partial_barrier_does_not_pull_in_unobserved_wire_operations() {
+        let mut circuit = Circuit::new(3);
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
+        circuit.operations.push(Operation::Barrier {
+            qubits: vec![0, 1],
+            op_id: None,
+        });
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::X, vec![1])));
+        circuit
+            .operations
+            .push(Operation::Gate(GateOperation::new(Gate::Z, vec![2])));
+
+        let cone = analyze_causal_cone(
+            &circuit,
+            &CausalConeOutputs {
+                qubits: vec![1],
+                clbits: vec![],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(cone.operations, vec![1, 2]);
+        assert_eq!(cone.qubits, vec![1]);
     }
 }
