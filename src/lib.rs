@@ -1449,9 +1449,9 @@ mod tests {
         assert_eq!(scan.context_status, ProofContextStatus::Verified);
         assert_eq!(scan.candidates.len(), 2);
         assert_eq!(scan.candidates[0].rule_id, RuleId::PauliXInvolution);
-        assert_eq!(scan.candidates[0].replacement.gate, Gate::I);
+        assert_eq!(scan.candidates[0].replacement[0].gate, Gate::I);
         assert_eq!(scan.candidates[1].rule_id, RuleId::PhaseSSquareZ);
-        assert_eq!(scan.candidates[1].replacement.gate, Gate::Z);
+        assert_eq!(scan.candidates[1].replacement[0].gate, Gate::Z);
         assert_eq!(
             scan.candidates[0].catalog_revision,
             quosep_qproof_catalog::CATALOG_REVISION
@@ -1482,12 +1482,116 @@ mod tests {
         assert_eq!(scan.context_status, ProofContextStatus::Verified);
         assert_eq!(scan.candidates.len(), 1);
         assert_eq!(scan.candidates[0].replacement.gate, Gate::I);
-        assert_eq!(scan.candidates[0].replacement.controls.len(), 2);
-        assert!(scan.candidates[0].replacement.controls[0].value);
-        assert!(!scan.candidates[0].replacement.controls[1].value);
+        assert_eq!(scan.candidates[0].replacement[0].controls.len(), 2);
+        assert!(scan.candidates[0].replacement[0].controls[0].value);
+        assert!(!scan.candidates[0].replacement[0].controls[1].value);
         assert!(scan.candidates[0]
             .context_theorem_ref
             .contains("controlled"));
+    }
+
+    #[test]
+    fn proof_rewrite_scan_supports_t_tdg_and_controlled_swap_contexts() {
+        for (first, second) in [(Gate::T, Gate::Tdg), (Gate::Tdg, Gate::T)] {
+            let mut circuit = Circuit::new(1);
+            circuit.operations = vec![
+                Operation::Gate(GateOperation::new(first, vec![0])),
+                Operation::Gate(GateOperation::new(second, vec![0])),
+            ];
+            let scan = proof_rewrite_candidates(&circuit).unwrap();
+            assert_eq!(scan.context_status, ProofContextStatus::Verified);
+            assert_eq!(scan.candidates.len(), 1);
+            assert_eq!(scan.candidates[0].rule_id, RuleId::PhaseTAdjointInverse);
+            assert_eq!(scan.candidates[0].replacement[0].gate, Gate::I);
+        }
+
+        let mut circuit = Circuit::new(4);
+        let mut before = GateOperation::new(Gate::Swap, vec![0, 1]);
+        before.controls.push(Control {
+            qubit: 3,
+            value: true,
+        });
+        let mut left = GateOperation::new(Gate::Swap, vec![1, 2]);
+        left.controls.push(Control {
+            qubit: 0,
+            value: false,
+        });
+        let right = left.clone();
+        let mut after = GateOperation::new(Gate::Swap, vec![2, 3]);
+        after.controls.push(Control {
+            qubit: 1,
+            value: true,
+        });
+        circuit.operations = vec![
+            Operation::Gate(before),
+            Operation::Gate(left),
+            Operation::Gate(right),
+            Operation::Gate(after),
+        ];
+        let scan = proof_rewrite_candidates(&circuit).unwrap();
+        assert_eq!(scan.context_status, ProofContextStatus::Verified);
+        assert_eq!(scan.candidates.len(), 1);
+        assert_eq!(
+            scan.candidates[0].rule_id,
+            RuleId::ControlledSwapInvolution
+        );
+        assert!(scan.candidates[0].replacement.is_empty());
+        assert_eq!(
+            scan.candidates[0].context_theorem_ref,
+            "Quosep.QProof.controlledSwapInvolutionRule_qci_context"
+        );
+    }
+
+    #[test]
+    fn proof_rewrite_scan_does_not_drop_operation_ids() {
+        let mut left = GateOperation::new(Gate::Swap, vec![0, 1]);
+        left.op_id = Some("swap-left".into());
+        let mut right = left.clone();
+        right.op_id = Some("swap-right".into());
+        let mut circuit = Circuit::new(2);
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+
+        let scan = proof_rewrite_candidates(&circuit).unwrap();
+        assert_eq!(scan.context_status, ProofContextStatus::Verified);
+        assert!(scan.candidates.is_empty());
+    }
+
+    #[test]
+    fn proof_swap_rewrite_is_still_gated_by_failure_oracle() {
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: false,
+        });
+        let mut circuit = Circuit::new(3);
+        circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
+
+        let mut oracle = |_candidate: &Circuit| OracleOutcome::Fail;
+        let result = shrink(ShrinkRequest {
+            circuit: &circuit,
+            oracle: &mut oracle,
+            config: ShrinkConfig {
+                operators: ReductionOperators {
+                    operation_deletion: false,
+                    unused_qubit_removal: false,
+                    proof_rewrites: true,
+                },
+                ..ShrinkConfig::default()
+            },
+            cancellation: None,
+        })
+        .unwrap();
+
+        assert_eq!(result.status, CompletionStatus::OneMinimal);
+        assert!(result.circuit.operations.is_empty());
+        assert_eq!(result.oracle_calls, 2);
+        assert!(result.trace.iter().any(|entry| matches!(
+            &entry.reduction,
+            ReductionKind::ProofRewrite {
+                rule_id: RuleId::ControlledSwapInvolution,
+                ..
+            } if entry.accepted
+        )));
     }
 
     #[test]
