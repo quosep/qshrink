@@ -63,17 +63,23 @@ boundary because the post-reset state is independent of the incoming state.
 
 ```rust
 use quosep_qci::Circuit;
-use quosep_qshrink::causal::{analyze_causal_cone, CausalConeOutputs};
+use quosep_qshrink::causal::CausalConeOutputs;
+use quosep_qshrink::{shrink_with_causal_cone, OracleOutcome, ShrinkConfig, ShrinkRequest};
 
 let circuit = Circuit::new(2);
-let cone = analyze_causal_cone(
-    &circuit,
+let mut oracle = |_candidate: &Circuit| OracleOutcome::Fail;
+let result = shrink_with_causal_cone(
+    ShrinkRequest {
+        circuit: &circuit,
+        oracle: &mut oracle,
+        config: ShrinkConfig::default(),
+        cancellation: None,
+    },
     &CausalConeOutputs {
         qubits: vec![0],
         clbits: vec![],
     },
 )?;
-let candidate = cone.reduced_circuit(&circuit);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
