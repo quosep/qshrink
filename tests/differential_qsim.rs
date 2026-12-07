@@ -189,7 +189,7 @@ fn gate(value: &str) -> Gate {
 
 fn circuit(value: &toml::Value) -> Circuit {
     let mut circuit = Circuit::new(integer(required(value, "num_qubits")) as u32);
-    circuit.ir_version = string(required(value, "ir_version")).to_owned();
+    circuit.qci_version = string(required(value, "qci_version")).to_owned();
     circuit.num_clbits = integer(required(value, "num_clbits")) as u32;
     circuit.required_features = strings(required(value, "required_features"));
     circuit.optional_features = strings(required(value, "optional_features"));
@@ -306,10 +306,10 @@ fn qsim_differential_fixture_reproduces_and_shrinks_a_mismatch() {
     );
 
     let tools = required(&fixture, "tools");
-    assert_eq!(string(required(tools, "qci_ir_version")), "1.1");
+    assert_eq!(string(required(tools, "qci_version")), "0.3.0");
     assert_eq!(
         string(required(tools, "qci_revision")),
-        "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674"
+        "e449fa5bc9743557078e98579f15b56059ad557e"
     );
     assert_eq!(string(required(tools, "qsim_version")), "0.2.0");
     assert_eq!(
