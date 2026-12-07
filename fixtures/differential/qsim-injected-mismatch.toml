@@ -4,9 +4,9 @@ description = "Test-only injected mismatch between QSim trajectory and stabilize
 
 [tools]
 qci_ir_version = "1.1"
-qci_revision = "9584fca83f027bb8b90e3d2b567c3554bee8f6b4"
+qci_revision = "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674"
 qsim_version = "0.2.0"
-qsim_revision = "ac6e1f88b88129ffe844a524b520940ad8e63a3c"
+qsim_revision = "d7c5e7b6d3292c48f4148a15ecd584b7ad245b0c"
 qshrink_version = "0.3.0"
 qshrink_revision = "d8949003827470e50b31a3f1e8912ed3aacab526"
 
