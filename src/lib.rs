@@ -1108,9 +1108,10 @@ fn put_u32s(hash: &mut Sha256, values: &[u32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quosep_qci::{ExpressionType, ParameterExpression, ParameterValue};
     use proptest::prelude::*;
-    use quosep_qci::{Control, GateOperation, Parameter};
+    use quosep_qci::{
+        Control, ExpressionType, GateOperation, Parameter, ParameterExpression, ParameterValue,
+    };
 
     fn fail_if_nonempty(circuit: &Circuit) -> OracleOutcome {
         if circuit.operations.is_empty() {
