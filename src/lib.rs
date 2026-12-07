@@ -13,7 +13,7 @@ use thiserror::Error;
 
 pub const FINGERPRINT_VERSION: u32 = 1;
 pub const SHRINK_ALGORITHM_VERSION: u32 = 4;
-pub const QPROOF_SOURCE_REVISION: &str = "ea29a25f9a9a2805bb16bca37c4f42ece068dd95";
+pub const QPROOF_SOURCE_REVISION: &str = "ade6bff66eb1205261d0c526859d3110c83c4366";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
 /// Caller-owned predicate that decides whether a candidate preserves the target failure.
