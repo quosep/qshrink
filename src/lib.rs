@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use quosep_qci::{
-    Circuit, ExpressionType, Gate, GateOperation, Operation, Parameter, ParameterExpression,
-    ParameterType, ParameterValue, ValidationError,
+    Circuit, Gate, GateOperation, Operation, Parameter, ParameterType, ValidationError,
 };
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
@@ -1109,6 +1108,7 @@ fn put_u32s(hash: &mut Sha256, values: &[u32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quosep_qci::{ExpressionType, ParameterExpression, ParameterValue};
     use proptest::prelude::*;
     use quosep_qci::{Control, GateOperation, Parameter};
 
