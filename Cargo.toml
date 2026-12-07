@@ -12,5 +12,5 @@ thiserror = "2"
 
 [dev-dependencies]
 proptest = "1"
-quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "d7c5e7b6d3292c48f4148a15ecd584b7ad245b0c" }
+quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "57b8d7698b3a111bb6faed85315f1d416ac4135a" }
 toml = "0.8"
