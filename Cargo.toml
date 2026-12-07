@@ -6,7 +6,7 @@ description = "Failure-preserving quantum circuit shrinking for Quosep"
 
 [dependencies]
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "58230c4e90c189a62f125ded9116c4f4eea54140", default-features = false }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ade6bff66eb1205261d0c526859d3110c83c4366" }
+quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "e52279b4ca687d405ac207a0834f9aefa2c36b2c" }
 sha2 = "0.10"
 thiserror = "2"
 
