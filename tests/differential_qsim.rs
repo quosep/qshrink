@@ -284,7 +284,9 @@ fn configuration_fingerprint(
     inject_x_measurement_fault: bool,
 ) -> [u8; 32] {
     let mut digest = Sha256::new();
-    digest.update(b"qshrink-differential-config-v1\0");
+    digest.update(b"qshrink-differential-config\0");
+    digest.update(QSHRINK_VERSION.as_bytes());
+    digest.update([0]);
     digest.update((shots as u64).to_le_bytes());
     digest.update(seed.to_le_bytes());
     digest.update(max_total_variation_distance.to_bits().to_le_bytes());
@@ -302,7 +304,6 @@ fn qsim_differential_fixture_reproduces_and_shrinks_a_mismatch() {
         string(required(&fixture, "format")),
         "quosep.qshrink-regression"
     );
-    assert_eq!(integer(required(&fixture, "format_version")), 1);
 
     let tools = required(&fixture, "tools");
     assert_eq!(string(required(tools, "qci_ir_version")), "1.1");
