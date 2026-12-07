@@ -1358,17 +1358,23 @@ mod tests {
         let mut left = Circuit::new(1);
         left.required_features.push("parameters.symbolic".into());
         let mut left_rotation = GateOperation::new(Gate::Rz, vec![0]);
-        left_rotation.parameter_values.push(ParameterValue::Expression(
-            ParameterExpression::variable("theta", ExpressionType::AngleF64Rad),
-        ));
+        left_rotation
+            .parameter_values
+            .push(ParameterValue::Expression(ParameterExpression::variable(
+                "theta",
+                ExpressionType::AngleF64Rad,
+            )));
         left.operations.push(Operation::Gate(left_rotation));
 
         let mut right = Circuit::new(1);
         right.required_features.push("parameters.symbolic".into());
         let mut right_rotation = GateOperation::new(Gate::Rz, vec![0]);
-        right_rotation.parameter_values.push(ParameterValue::Expression(
-            ParameterExpression::variable("phi", ExpressionType::AngleF64Rad),
-        ));
+        right_rotation
+            .parameter_values
+            .push(ParameterValue::Expression(ParameterExpression::variable(
+                "phi",
+                ExpressionType::AngleF64Rad,
+            )));
         right.operations.push(Operation::Gate(right_rotation));
 
         assert_ne!(circuit_fingerprint(&left), circuit_fingerprint(&right));
