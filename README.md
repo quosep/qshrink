@@ -4,18 +4,19 @@ QShrink minimizes QCI circuits while preserving a caller-defined failure oracle.
 
 ## Current status
 
-<https://github.com/quosep/qshrink/actions/runs/47779392340> — Rust CI passes formatting, Clippy with warnings denied, and all-target tests, including arbitrary unitary-context controlled-SWAP/Tdg proof rewrites and failure-oracle gating.
+QShrink targets the QCI 1.1 straight-line model. Circuit fingerprints use version 2 and include both numeric and symbolic parameter representations. QCI symbolic parameters are preserved by deletion-based shrinking; proof rewrites remain unavailable for circuits requiring `parameters.symbolic` until the proof context is extended.
 
 A sample regression fixture is available at [fixtures/differential/qsim-injected-mismatch.toml](fixtures/differential/qsim-injected-mismatch.toml).
 
-The initial implementation targets the QCI 1.0 straight-line core only:
+The implementation targets the QCI 1.1 straight-line core:
 
 - `Gate`
 - `Measure`
 - `Reset`
 - `Barrier`
+- Numeric and typed symbolic gate parameters
 
-It provides sequential oracle evaluation, operation/range deletion, unused-qubit removal, optional QProof-backed exact-equivalence rewrites, SHA-256 circuit fingerprints, optional trace output, call/time budgets, cooperative cancellation, and explicit 1-minimal versus incomplete status. Proof rewrites are disabled by default and can be enabled with `config.operators.proof_rewrites = true`; their trace and result metadata record the QProof catalog/source revision, stable rule ID/version, and context theorem reference. The result also reports whether the complete circuit was inside the currently verified proof context. Its property-based test generator exercises Gate, Measure, Reset, and Barrier circuits. A dev-only QSim integration test adapts the seeded trajectory reference and CPU stabilizer backend to normalized outcome distributions, detects a deterministic test-injected mismatch, and passes that oracle to QShrink; the production crate still has no QSim dependency. The test loads a versioned TOML regression fixture containing the original and expected-minimal QCI circuits, seed, oracle settings, and pinned tool revisions.
+It provides sequential oracle evaluation, operation/range deletion, unused-qubit removal, optional QProof-backed exact-equivalence rewrites, versioned SHA-256 circuit fingerprints, optional trace output, call/time budgets, cooperative cancellation, and explicit 1-minimal versus incomplete status. Proof rewrites are disabled by default and can be enabled with `config.operators.proof_rewrites = true`; their trace and result metadata record the QProof catalog/source revision, stable rule ID/version, and context theorem reference. The result also reports whether the complete circuit was inside the currently verified proof context. Its property-based test generator exercises Gate, Measure, Reset, and Barrier circuits. A dev-only QSim integration test adapts the seeded trajectory reference and CPU stabilizer backend to normalized outcome distributions, detects a deterministic test-injected mismatch, and passes that oracle to QShrink; the production crate still has no QSim dependency. The test loads a versioned TOML regression fixture containing the original and expected-minimal QCI circuits, seed, oracle settings, and pinned tool revisions.
 
 QShrink does not execute circuits. The caller supplies a `FailureOracle`; QShrink does not depend on QSim. The proof-rewrite implementation is pinned to QProof source revision `3ec839aac53214cc8e818aa6cec03d0d3b8f782a`.
 
