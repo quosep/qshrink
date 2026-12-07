@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
 use quosep_qshrink::{
     shrink, CompletionStatus, FailureOracle, OracleMetadata, OracleOutcome, ShrinkConfig,
-    ShrinkRequest,
+    ShrinkRequest, QSHRINK_VERSION,
 };
 use quosep_qsim::{run_trajectory, StabilizerSimulator};
 use sha2::{Digest, Sha256};
