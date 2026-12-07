@@ -308,12 +308,12 @@ fn qsim_differential_fixture_reproduces_and_shrinks_a_mismatch() {
     assert_eq!(string(required(tools, "qci_ir_version")), "1.1");
     assert_eq!(
         string(required(tools, "qci_revision")),
-        "9584fca83f027bb8b90e3d2b567c3554bee8f6b4"
+        "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674"
     );
     assert_eq!(string(required(tools, "qsim_version")), "0.2.0");
     assert_eq!(
         string(required(tools, "qsim_revision")),
-        "ac6e1f88b88129ffe844a524b520940ad8e63a3c"
+        "d7c5e7b6d3292c48f4148a15ecd584b7ad245b0c"
     );
     assert_eq!(string(required(tools, "qshrink_version")), "0.3.0");
     assert_eq!(
