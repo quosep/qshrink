@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use quosep_qci::{
-    Circuit, Gate, GateOperation, Operation, Parameter, ParameterType, ValidationError,
+    Circuit, ExpressionType, Gate, GateOperation, Operation, Parameter, ParameterExpression,
+    ParameterType, ParameterValue, ValidationError,
 };
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
@@ -1350,6 +1351,27 @@ mod tests {
         assert_eq!(result.status, CompletionStatus::Incomplete);
         assert_eq!(result.circuit.operations.len(), 1);
         assert_eq!(result.final_outcome, Some(OracleOutcome::Fail));
+    }
+
+    #[test]
+    fn symbolic_parameter_fingerprints_preserve_expression_identity() {
+        let mut left = Circuit::new(1);
+        left.required_features.push("parameters.symbolic".into());
+        let mut left_rotation = GateOperation::new(Gate::Rz, vec![0]);
+        left_rotation.parameter_values.push(ParameterValue::Expression(
+            ParameterExpression::variable("theta", ExpressionType::AngleF64Rad),
+        ));
+        left.operations.push(Operation::Gate(left_rotation));
+
+        let mut right = Circuit::new(1);
+        right.required_features.push("parameters.symbolic".into());
+        let mut right_rotation = GateOperation::new(Gate::Rz, vec![0]);
+        right_rotation.parameter_values.push(ParameterValue::Expression(
+            ParameterExpression::variable("phi", ExpressionType::AngleF64Rad),
+        ));
+        right.operations.push(Operation::Gate(right_rotation));
+
+        assert_ne!(circuit_fingerprint(&left), circuit_fingerprint(&right));
     }
 
     #[test]
