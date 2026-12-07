@@ -14,8 +14,7 @@ use quosep_qproof_catalog::{
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-pub const FINGERPRINT_VERSION: u32 = 2;
-pub const SHRINK_ALGORITHM_VERSION: u32 = 5;
+pub const QSHRINK_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const QPROOF_SOURCE_REVISION: &str = "ea123a45d304829596cdef2fa8a951cbdd8f5027";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
@@ -166,8 +165,7 @@ pub struct TraceEntry {
 #[derive(Debug, Clone)]
 pub struct ShrinkResult {
     pub circuit: Circuit,
-    pub algorithm_version: u32,
-    pub fingerprint_version: u32,
+    pub qshrink_version: &'static str,
     pub config: ShrinkConfig,
     pub status: CompletionStatus,
     pub termination_reason: TerminationReason,
@@ -954,8 +952,7 @@ fn finish(
         .then_some(QPROOF_SOURCE_REVISION);
     ShrinkResult {
         circuit,
-        algorithm_version: SHRINK_ALGORITHM_VERSION,
-        fingerprint_version: FINGERPRINT_VERSION,
+        qshrink_version: QSHRINK_VERSION,
         config: state.config,
         status,
         termination_reason,
@@ -979,11 +976,11 @@ fn finish(
     }
 }
 
-/// Computes a versioned SHA-256 fingerprint over QCI fields in their stored order.
+/// Computes a QShrink-SemVer-governed SHA-256 fingerprint over QCI fields in their stored order.
 /// This is an identity digest, not a semantic-equivalence proof or a wire format.
 pub fn circuit_fingerprint(circuit: &Circuit) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(FINGERPRINT_VERSION.to_le_bytes());
+    put_string(&mut hash, QSHRINK_VERSION);
     put_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
