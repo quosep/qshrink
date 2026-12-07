@@ -3,12 +3,12 @@ format_version = 1
 description = "Test-only injected mismatch between QSim trajectory and stabilizer adapters."
 
 [tools]
-qci_ir_version = "1.0"
-qci_revision = "b2e271783bd74fdbdab45001892e1e78ffbc14de"
-qsim_version = "0.1.0"
-qsim_revision = "251b7bd139fe17531d204d025a7e97f5358f8c30"
-qshrink_version = "0.1.0"
-qshrink_revision = "5950fd0e67b919b9d649ca3eb763fdcc6e09066e"
+qci_ir_version = "1.1"
+qci_revision = "9584fca83f027bb8b90e3d2b567c3554bee8f6b4"
+qsim_version = "0.2.0"
+qsim_revision = "ac6e1f88b88129ffe844a524b520940ad8e63a3c"
+qshrink_version = "0.3.0"
+qshrink_revision = "fb30086845166aa5caa7db900b537ba338f9879a"
 
 [environment]
 rustc_version = "1.100.1"
@@ -37,7 +37,7 @@ left_distribution = [{ classical_bits = [false], probability = 1.0 }]
 right_distribution = [{ classical_bits = [true], probability = 1.0 }]
 
 [original]
-ir_version = "1.0"
+ir_version = "1.1"
 num_qubits = 1
 num_clbits = 1
 required_features = []
