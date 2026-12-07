@@ -334,7 +334,7 @@ pub enum ProofContextStatus {
 pub struct ProofRewriteCandidate {
     pub source_indices: [usize; 2],
     pub rule_id: RuleId,
-        pub qproof_version: &'static str,
+    pub qproof_version: &'static str,
     pub qproof_source_revision: &'static str,
     pub theorem_ref: &'static str,
     pub context_theorem_ref: &'static str,
@@ -1700,10 +1700,7 @@ mod tests {
             result.qproof_version,
             Some(quosep_qproof_catalog::QPROOF_VERSION)
         );
-        assert_eq!(
-            result.qproof_source_revision,
-            Some(QPROOF_SOURCE_REVISION)
-        );
+        assert_eq!(result.qproof_source_revision, Some(QPROOF_SOURCE_REVISION));
         assert_eq!(result.circuit.operations.len(), 1);
         assert!(matches!(
             &result.circuit.operations[0],
