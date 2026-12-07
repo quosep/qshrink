@@ -2,8 +2,8 @@ format = "quosep.qshrink-regression"
 description = "Test-only injected mismatch between QSim trajectory and stabilizer adapters."
 
 [tools]
-qci_ir_version = "1.1"
-qci_revision = "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674"
+qci_version = "0.3.0"
+qci_revision = "e449fa5bc9743557078e98579f15b56059ad557e"
 qsim_version = "0.2.0"
 qsim_revision = "57b8d7698b3a111bb6faed85315f1d416ac4135a"
 qshrink_version = "0.3.0"
@@ -36,7 +36,7 @@ left_distribution = [{ classical_bits = [false], probability = 1.0 }]
 right_distribution = [{ classical_bits = [true], probability = 1.0 }]
 
 [original]
-ir_version = "1.1"
+qci_version = "1.1"
 num_qubits = 1
 num_clbits = 1
 required_features = []
@@ -55,7 +55,7 @@ qubit = 0
 target = 0
 
 [expected_minimal]
-ir_version = "1.1"
+qci_version = "1.1"
 num_qubits = 1
 num_clbits = 1
 required_features = []
