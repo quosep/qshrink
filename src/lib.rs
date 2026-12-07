@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use quosep_qci::{Circuit, Gate, GateOperation, Operation, Parameter, ParameterType, ValidationError};
+use quosep_qci::{
+    Circuit, Gate, GateOperation, Operation, Parameter, ParameterType, ValidationError,
+};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
     CONTROLLED_SWAP_RULE,
