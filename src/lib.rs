@@ -1,9 +1,10 @@
 pub mod causal;
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use quosep_qci::{Circuit, Gate, GateOperation, Operation, ParameterType, ValidationError};
+use quosep_qci::{Circuit, Gate, GateOperation, Operation, Parameter, ParameterType, ValidationError};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
     CONTROLLED_SWAP_RULE,
@@ -11,8 +12,8 @@ use quosep_qproof_catalog::{
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-pub const FINGERPRINT_VERSION: u32 = 1;
-pub const SHRINK_ALGORITHM_VERSION: u32 = 4;
+pub const FINGERPRINT_VERSION: u32 = 2;
+pub const SHRINK_ALGORITHM_VERSION: u32 = 5;
 pub const QPROOF_SOURCE_REVISION: &str = "e52279b4ca687d405ac207a0834f9aefa2c36b2c";
 pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
@@ -396,20 +397,25 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         {
             continue;
         }
+        let (Some(left_parameters), Some(right_parameters)) =
+            (numeric_parameters(left), numeric_parameters(right))
+        else {
+            continue;
+        };
         let is_rotation = matches!(left.gate, Gate::Rx | Gate::Ry | Gate::Rz);
         if is_rotation {
             if left.gate != right.gate
-                || left.params.len() != 1
-                || right.params.len() != 1
-                || left.params[0].parameter_type != ParameterType::AngleF64Rad
-                || right.params[0].parameter_type != ParameterType::AngleF64Rad
-                || !left.params[0].value.is_finite()
-                || !right.params[0].value.is_finite()
-                || right.params[0].value != -left.params[0].value
+                || left_parameters.len() != 1
+                || right_parameters.len() != 1
+                || left_parameters[0].parameter_type != ParameterType::AngleF64Rad
+                || right_parameters[0].parameter_type != ParameterType::AngleF64Rad
+                || !left_parameters[0].value.is_finite()
+                || !right_parameters[0].value.is_finite()
+                || right_parameters[0].value != -left_parameters[0].value
             {
                 continue;
             }
-        } else if !left.params.is_empty() || !right.params.is_empty() {
+        } else if !left_parameters.is_empty() || !right_parameters.is_empty() {
             continue;
         }
 
@@ -485,8 +491,8 @@ fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> 
         || right.targets.len() != 2
         || left.targets != right.targets
         || left.controls != right.controls
-        || !left.params.is_empty()
-        || !right.params.is_empty()
+        || numeric_parameters(left).is_none_or(|parameters| !parameters.is_empty())
+        || numeric_parameters(right).is_none_or(|parameters| !parameters.is_empty())
     {
         return false;
     }
@@ -499,6 +505,10 @@ fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> 
     left.controls.iter().all(|control| {
         control.qubit != first && control.qubit != second && seen.insert(control.qubit)
     })
+}
+
+fn numeric_parameters(gate: &GateOperation) -> Option<Vec<Parameter>> {
+    gate.resolve_parameters(&HashMap::new()).ok()
 }
 
 fn qproof_gate_symbol(gate: Gate) -> Option<GateSymbol> {
@@ -536,7 +546,7 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
     })
 }
 
-/// Shrinks a QCI 1.0 straight-line circuit while preserving the caller's FAIL outcome.
+/// Shrinks a QCI 1.1 straight-line circuit while preserving the caller's FAIL outcome.
 ///
 /// Range deletion is a search heuristic. A completed result additionally checks every
 /// single-operation deletion and every single currently-unused-qubit removal.
@@ -985,12 +995,33 @@ pub fn circuit_fingerprint(circuit: &Circuit) -> [u8; 32] {
                 hash.update([0]);
                 hash.update([gate_id(gate.gate)]);
                 put_u32s(&mut hash, &gate.targets);
-                hash.update((gate.params.len() as u64).to_le_bytes());
-                for parameter in &gate.params {
-                    hash.update([match parameter.parameter_type {
-                        quosep_qci::ParameterType::AngleF64Rad => 0,
-                    }]);
-                    hash.update(parameter.value.to_bits().to_le_bytes());
+                if gate.parameter_values.is_empty() {
+                    hash.update([0]);
+                    hash.update((gate.params.len() as u64).to_le_bytes());
+                    for parameter in &gate.params {
+                        hash.update([match parameter.parameter_type {
+                            quosep_qci::ParameterType::AngleF64Rad => 0,
+                        }]);
+                        hash.update(parameter.value.to_bits().to_le_bytes());
+                    }
+                } else {
+                    hash.update([1]);
+                    hash.update((gate.parameter_values.len() as u64).to_le_bytes());
+                    for parameter in &gate.parameter_values {
+                        match parameter {
+                            quosep_qci::ParameterValue::Numeric(parameter) => {
+                                hash.update([0]);
+                                hash.update([match parameter.parameter_type {
+                                    quosep_qci::ParameterType::AngleF64Rad => 0,
+                                }]);
+                                hash.update(parameter.value.to_bits().to_le_bytes());
+                            }
+                            quosep_qci::ParameterValue::Expression(expression) => {
+                                hash.update([1]);
+                                put_string(&mut hash, &format!("{expression:?}"));
+                            }
+                        }
+                    }
                 }
                 hash.update((gate.controls.len() as u64).to_le_bytes());
                 for control in &gate.controls {
