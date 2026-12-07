@@ -6,14 +6,15 @@ use std::time::{Duration, Instant};
 use quosep_qci::{Circuit, Gate, GateOperation, Operation, ParameterType, ValidationError};
 use quosep_qproof_catalog::{
     match_pattern, ControlledRuleDescriptor, EquivalenceKind, GateSymbol, RuleId,
-    CONTROLLED_SWAP_RULE_V1,
+    CONTROLLED_SWAP_RULE,
 };
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub const FINGERPRINT_VERSION: u32 = 1;
 pub const SHRINK_ALGORITHM_VERSION: u32 = 4;
-pub const QPROOF_CATALOG_SOURCE_REVISION: &str = "a4570c9eb28a05af1a89f3a7717b02aa3bd8e185";
+pub const QPROOF_SOURCE_REVISION: &str = "ea29a25f9a9a2805bb16bca37c4f42ece068dd95";
+pub const QPROOF_VERSION: &str = quosep_qproof_catalog::QPROOF_VERSION;
 
 /// Caller-owned predicate that decides whether a candidate preserves the target failure.
 pub trait FailureOracle {
@@ -139,9 +140,8 @@ pub enum ReductionKind {
     ProofRewrite {
         source_indices: [usize; 2],
         rule_id: RuleId,
-        rule_version: u32,
-        catalog_revision: &'static str,
-        source_revision: &'static str,
+        qproof_version: &'static str,
+        qproof_source_revision: &'static str,
         theorem_ref: &'static str,
     },
 }
@@ -184,8 +184,8 @@ pub struct ShrinkResult {
     pub trace: Vec<TraceEntry>,
     /// Context eligibility observed when the proof-rewrite operator was enabled.
     pub proof_context_status: Option<ProofContextStatus>,
-    pub proof_catalog_revision: Option<&'static str>,
-    pub proof_catalog_source_revision: Option<&'static str>,
+    pub qproof_version: Option<&'static str>,
+    pub qproof_source_revision: Option<&'static str>,
 }
 
 #[derive(Debug, Error)]
@@ -334,9 +334,8 @@ pub enum ProofContextStatus {
 pub struct ProofRewriteCandidate {
     pub source_indices: [usize; 2],
     pub rule_id: RuleId,
-    pub rule_version: u32,
-    pub catalog_revision: &'static str,
-    pub source_revision: &'static str,
+        pub qproof_version: &'static str,
+    pub qproof_source_revision: &'static str,
     pub theorem_ref: &'static str,
     pub context_theorem_ref: &'static str,
     pub replacement: Vec<GateOperation>,
@@ -356,7 +355,7 @@ pub struct ProofRewriteScan {
 /// accepting any candidate.
 pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, ShrinkError> {
     circuit.validate()?;
-    let Some(_context_kind) = qproof_v1_context_kind(circuit) else {
+    let Some(_context_kind) = qproof_context_kind(circuit) else {
         return Ok(ProofRewriteScan {
             context_status: ProofContextStatus::Unavailable,
             candidates: Vec::new(),
@@ -375,16 +374,15 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         }
 
         if matches_controlled_swap_pair(left, right) {
-            let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE_V1;
+            let descriptor: ControlledRuleDescriptor = CONTROLLED_SWAP_RULE;
             if descriptor.equivalence != EquivalenceKind::ExactOperator {
                 continue;
             }
             candidates.push(ProofRewriteCandidate {
                 source_indices: [index, index + 1],
                 rule_id: descriptor.id,
-                rule_version: descriptor.version,
-                catalog_revision: quosep_qproof_catalog::CATALOG_REVISION,
-                source_revision: QPROOF_CATALOG_SOURCE_REVISION,
+                qproof_version: QPROOF_VERSION,
+                qproof_source_revision: QPROOF_SOURCE_REVISION,
                 theorem_ref: descriptor.theorem_ref,
                 context_theorem_ref: descriptor.circuit_context_theorem_ref,
                 replacement: Vec::new(),
@@ -445,9 +443,8 @@ pub fn proof_rewrite_candidates(circuit: &Circuit) -> Result<ProofRewriteScan, S
         candidates.push(ProofRewriteCandidate {
             source_indices: [index, index + 1],
             rule_id: descriptor.id,
-            rule_version: descriptor.version,
-            catalog_revision: quosep_qproof_catalog::CATALOG_REVISION,
-            source_revision: QPROOF_CATALOG_SOURCE_REVISION,
+            qproof_version: quosep_qproof_catalog::QPROOF_VERSION,
+            qproof_source_revision: QPROOF_SOURCE_REVISION,
             theorem_ref: descriptor.theorem_ref,
             context_theorem_ref,
             replacement: vec![replacement],
@@ -465,7 +462,7 @@ enum ProofContextKind {
     UnitaryGateSequence,
 }
 
-fn qproof_v1_context_kind(circuit: &Circuit) -> Option<ProofContextKind> {
+fn qproof_context_kind(circuit: &Circuit) -> Option<ProofContextKind> {
     if circuit.num_qubits == 0
         || circuit.num_clbits != 0
         || !circuit.required_features.is_empty()
@@ -773,9 +770,8 @@ fn shrink_impl(
                     let reduction = ReductionKind::ProofRewrite {
                         source_indices: proposal.source_indices,
                         rule_id: proposal.rule_id,
-                        rule_version: proposal.rule_version,
-                        catalog_revision: proposal.catalog_revision,
-                        source_revision: proposal.source_revision,
+                        qproof_version: proposal.qproof_version,
+                        qproof_source_revision: proposal.qproof_source_revision,
                         theorem_ref: proposal.context_theorem_ref,
                     };
                     match state.test_candidate(&candidate, reduction) {
@@ -934,16 +930,16 @@ fn finish(
     let final_num_qubits = circuit.num_qubits;
     let final_operation_count = circuit.operations.len();
     let elapsed = state.started.elapsed();
-    let proof_catalog_revision = state
+    let qproof_version = state
         .config
         .operators
         .proof_rewrites
-        .then_some(quosep_qproof_catalog::CATALOG_REVISION);
-    let proof_catalog_source_revision = state
+        .then_some(quosep_qproof_catalog::QPROOF_VERSION);
+    let qproof_source_revision = state
         .config
         .operators
         .proof_rewrites
-        .then_some(QPROOF_CATALOG_SOURCE_REVISION);
+        .then_some(QPROOF_SOURCE_REVISION);
     ShrinkResult {
         circuit,
         algorithm_version: SHRINK_ALGORITHM_VERSION,
@@ -966,8 +962,8 @@ fn finish(
         elapsed,
         trace: state.trace,
         proof_context_status: state.proof_context_status,
-        proof_catalog_revision,
-        proof_catalog_source_revision,
+        qproof_version,
+        qproof_source_revision,
     }
 }
 
@@ -1440,12 +1436,12 @@ mod tests {
         assert_eq!(scan.candidates[1].rule_id, RuleId::PhaseSSquareZ);
         assert_eq!(scan.candidates[1].replacement[0].gate, Gate::Z);
         assert_eq!(
-            scan.candidates[0].catalog_revision,
-            quosep_qproof_catalog::CATALOG_REVISION
+            scan.candidates[0].qproof_version,
+            quosep_qproof_catalog::QPROOF_VERSION
         );
         assert_eq!(
-            scan.candidates[0].source_revision,
-            QPROOF_CATALOG_SOURCE_REVISION
+            scan.candidates[0].qproof_source_revision,
+            QPROOF_SOURCE_REVISION
         );
     }
 
@@ -1701,12 +1697,12 @@ mod tests {
             Some(ProofContextStatus::Verified)
         );
         assert_eq!(
-            result.proof_catalog_revision,
-            Some(quosep_qproof_catalog::CATALOG_REVISION)
+            result.qproof_version,
+            Some(quosep_qproof_catalog::QPROOF_VERSION)
         );
         assert_eq!(
-            result.proof_catalog_source_revision,
-            Some(QPROOF_CATALOG_SOURCE_REVISION)
+            result.qproof_source_revision,
+            Some(QPROOF_SOURCE_REVISION)
         );
         assert_eq!(result.circuit.operations.len(), 1);
         assert!(matches!(
@@ -1717,7 +1713,6 @@ mod tests {
             &entry.reduction,
             ReductionKind::ProofRewrite {
                 rule_id: RuleId::PauliXInvolution,
-                rule_version: 1,
                 ..
             }
         )));
@@ -1752,7 +1747,7 @@ mod tests {
             result.proof_context_status,
             Some(ProofContextStatus::Unavailable)
         );
-        assert!(result.proof_catalog_revision.is_some());
+        assert!(result.qproof_version.is_some());
         assert_eq!(result.oracle_calls, 1);
         assert_eq!(result.status, CompletionStatus::OneMinimal);
     }
