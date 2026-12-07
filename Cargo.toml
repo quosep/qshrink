@@ -1,12 +1,12 @@
 [package]
 name = "quosep-qshrink"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 description = "Failure-preserving quantum circuit shrinking for Quosep"
 
 [dependencies]
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "5f56cf9d364119c7ab387fe9f3e431dd9b7cd674", default-features = false }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "e52279b4ca687d405ac207a0834f9aefa2c36b2c" }
+quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ab57a6214adc27a521a86d876da8633cdd6f3dc3" }
 sha2 = "0.10"
 thiserror = "2"
 
