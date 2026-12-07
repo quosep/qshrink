@@ -1,6 +1,6 @@
 [package]
 name = "quosep-qshrink"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2021"
 description = "Failure-preserving quantum circuit shrinking for Quosep"
 
@@ -12,5 +12,5 @@ thiserror = "2"
 
 [dev-dependencies]
 proptest = "1"
-quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "57b8d7698b3a111bb6faed85315f1d416ac4135a" }
+quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "5c2dceb0642e1dc764f17d3f637951851aa3e09f" }
 toml = "0.8"
