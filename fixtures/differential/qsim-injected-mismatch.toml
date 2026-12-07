@@ -36,7 +36,7 @@ left_distribution = [{ classical_bits = [false], probability = 1.0 }]
 right_distribution = [{ classical_bits = [true], probability = 1.0 }]
 
 [original]
-qci_version = "1.1"
+qci_version = "0.3.0"
 num_qubits = 1
 num_clbits = 1
 required_features = []
@@ -55,7 +55,7 @@ qubit = 0
 target = 0
 
 [expected_minimal]
-qci_version = "1.1"
+qci_version = "0.3.0"
 num_qubits = 1
 num_clbits = 1
 required_features = []
