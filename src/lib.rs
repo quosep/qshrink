@@ -981,7 +981,7 @@ fn finish(
 pub fn circuit_fingerprint(circuit: &Circuit) -> [u8; 32] {
     let mut hash = Sha256::new();
     put_string(&mut hash, QSHRINK_VERSION);
-    put_string(&mut hash, &circuit.ir_version);
+    put_string(&mut hash, &circuit.qci_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
     put_strings(&mut hash, &circuit.required_features);
