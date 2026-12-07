@@ -243,6 +243,7 @@ fn circuit(value: &toml::Value) -> Circuit {
                         .map(|target| integer(target) as u32)
                         .collect(),
                     params,
+                    parameter_values: vec![],
                     controls,
                     op_id,
                 })
