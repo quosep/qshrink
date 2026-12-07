@@ -8,7 +8,7 @@ qci_revision = "9584fca83f027bb8b90e3d2b567c3554bee8f6b4"
 qsim_version = "0.2.0"
 qsim_revision = "ac6e1f88b88129ffe844a524b520940ad8e63a3c"
 qshrink_version = "0.3.0"
-qshrink_revision = "fb30086845166aa5caa7db900b537ba338f9879a"
+qshrink_revision = "d8949003827470e50b31a3f1e8912ed3aacab526"
 
 [environment]
 rustc_version = "1.100.1"
