@@ -313,7 +313,7 @@ fn qsim_differential_fixture_reproduces_and_shrinks_a_mismatch() {
     assert_eq!(string(required(tools, "qsim_version")), "0.2.0");
     assert_eq!(
         string(required(tools, "qsim_revision")),
-        "d7c5e7b6d3292c48f4148a15ecd584b7ad245b0c"
+        "57b8d7698b3a111bb6faed85315f1d416ac4135a"
     );
     assert_eq!(string(required(tools, "qshrink_version")), "0.3.0");
     assert_eq!(
