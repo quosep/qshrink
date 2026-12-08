@@ -306,20 +306,20 @@ fn qsim_differential_fixture_reproduces_and_shrinks_a_mismatch() {
     );
 
     let tools = required(&fixture, "tools");
-    assert_eq!(string(required(tools, "qci_version")), "0.3.0");
+    assert_eq!(string(required(tools, "qci_version")), "0.4.0");
     assert_eq!(
         string(required(tools, "qci_revision")),
-        "e449fa5bc9743557078e98579f15b56059ad557e"
+        "31eeebd29d24e749f08ff4d49d131dfb54da0ba7"
     );
-    assert_eq!(string(required(tools, "qsim_version")), "0.2.0");
+    assert_eq!(string(required(tools, "qsim_version")), "0.4.0");
     assert_eq!(
         string(required(tools, "qsim_revision")),
-        "57b8d7698b3a111bb6faed85315f1d416ac4135a"
+        "69ad4cb9cf0ae3833f5e65fa56848e4a7f3feb4f"
     );
-    assert_eq!(string(required(tools, "qshrink_version")), "0.3.0");
+    assert_eq!(string(required(tools, "qshrink_version")), "0.4.0");
     assert_eq!(
         string(required(tools, "qshrink_revision")),
-        "d8949003827470e50b31a3f1e8912ed3aacab526"
+        "ee1ae45667b68f2e80044351c3dd1a609d45c564"
     );
 
     let environment = required(&fixture, "environment");
