@@ -195,6 +195,8 @@ pub enum ShrinkError {
     InvalidInput(#[from] ValidationError),
     #[error("causal cone analysis failed: {0}")]
     CausalCone(#[from] causal::CausalConeError),
+    #[error("QShrink does not yet support dynamic classical-control blocks")]
+    UnsupportedDynamicControl,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -572,6 +574,9 @@ fn shrink_impl(
     causal_outputs: Option<&causal::CausalConeOutputs>,
 ) -> Result<ShrinkResult, ShrinkError> {
     request.circuit.validate()?;
+    if !request.circuit.blocks.is_empty() {
+        return Err(ShrinkError::UnsupportedDynamicControl);
+    }
     let original = request.circuit.clone();
     let original_fingerprint = circuit_fingerprint(&original);
     let original_num_qubits = original.num_qubits;
@@ -882,6 +887,15 @@ fn is_qubit_referenced(circuit: &Circuit, qubit: u32) -> bool {
             *used == qubit
         }
         Operation::Barrier { qubits, .. } => qubits.is_empty() || qubits.contains(&qubit),
+        Operation::IfElse { .. } => true,
+    }) || circuit.blocks.iter().any(|block| {
+        block.operations.iter().any(|operation| match operation {
+            Operation::Gate(gate) => gate.targets.contains(&qubit)
+                || gate.controls.iter().any(|control| control.qubit == qubit),
+            Operation::Measure { qubit: used, .. } | Operation::Reset { qubit: used, .. } => *used == qubit,
+            Operation::Barrier { qubits, .. } => qubits.is_empty() || qubits.contains(&qubit),
+            Operation::IfElse { .. } => true,
+        })
     })
 }
 
@@ -913,6 +927,28 @@ fn remove_qubit(circuit: &Circuit, removed: u32) -> Circuit {
                         *qubit -= 1;
                     }
                 }
+            }
+            Operation::IfElse { .. } => {}
+        }
+    }
+    for block in &mut candidate.blocks {
+        for operation in &mut block.operations {
+            match operation {
+                Operation::Gate(gate) => {
+                    for target in &mut gate.targets {
+                        if *target > removed { *target -= 1; }
+                    }
+                    for control in &mut gate.controls {
+                        if control.qubit > removed { control.qubit -= 1; }
+                    }
+                }
+                Operation::Measure { qubit, .. } | Operation::Reset { qubit, .. } => {
+                    if *qubit > removed { *qubit -= 1; }
+                }
+                Operation::Barrier { qubits, .. } => {
+                    for qubit in qubits { if *qubit > removed { *qubit -= 1; } }
+                }
+                Operation::IfElse { .. } => {}
             }
         }
     }
@@ -973,6 +1009,79 @@ fn finish(
         proof_context_status: state.proof_context_status,
         qproof_version,
         qproof_source_revision,
+    }
+}
+
+fn hash_operation(hash: &mut Sha256, operation: &Operation) {
+    match operation {
+        Operation::Gate(gate) => {
+            hash.update([0]);
+            hash.update([gate_id(gate.gate)]);
+            put_u32s(hash, &gate.targets);
+            if gate.parameter_values.is_empty() {
+                hash.update([0]);
+                hash.update((gate.params.len() as u64).to_le_bytes());
+                for parameter in &gate.params {
+                    hash.update([match parameter.parameter_type {
+                        quosep_qci::ParameterType::AngleF64Rad => 0,
+                    }]);
+                    hash.update(parameter.value.to_bits().to_le_bytes());
+                }
+            } else {
+                hash.update([1]);
+                hash.update((gate.parameter_values.len() as u64).to_le_bytes());
+                for parameter in &gate.parameter_values {
+                    match parameter {
+                        quosep_qci::ParameterValue::Numeric(parameter) => {
+                            hash.update([0]);
+                            hash.update([match parameter.parameter_type {
+                                quosep_qci::ParameterType::AngleF64Rad => 0,
+                            }]);
+                            hash.update(parameter.value.to_bits().to_le_bytes());
+                        }
+                        quosep_qci::ParameterValue::Expression(expression) => {
+                            hash.update([1]);
+                            put_string(hash, &format!("{expression:?}"));
+                        }
+                    }
+                }
+            }
+            hash.update((gate.controls.len() as u64).to_le_bytes());
+            for control in &gate.controls {
+                hash.update(control.qubit.to_le_bytes());
+                hash.update([u8::from(control.value)]);
+            }
+            put_optional_string(hash, gate.op_id.as_deref());
+        }
+        Operation::Measure { qubit, target, op_id } => {
+            hash.update([1]);
+            hash.update(qubit.to_le_bytes());
+            hash.update(target.to_le_bytes());
+            put_optional_string(hash, op_id.as_deref());
+        }
+        Operation::Reset { qubit, op_id } => {
+            hash.update([2]);
+            hash.update(qubit.to_le_bytes());
+            put_optional_string(hash, op_id.as_deref());
+        }
+        Operation::Barrier { qubits, op_id } => {
+            hash.update([3]);
+            put_u32s(hash, qubits);
+            put_optional_string(hash, op_id.as_deref());
+        }
+        Operation::IfElse { condition, then_block, else_block, op_id } => {
+            hash.update([4]);
+            put_string(hash, &format!("{condition:?}"));
+            hash.update(then_block.to_le_bytes());
+            match else_block {
+                Some(block) => {
+                    hash.update([1]);
+                    hash.update(block.to_le_bytes());
+                }
+                None => hash.update([0]),
+            }
+            put_optional_string(hash, op_id.as_deref());
+        }
     }
 }
 
