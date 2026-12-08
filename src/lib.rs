@@ -1096,68 +1096,14 @@ pub fn circuit_fingerprint(circuit: &Circuit) -> [u8; 32] {
     put_strings(&mut hash, &circuit.required_features);
     put_strings(&mut hash, &circuit.optional_features);
     hash.update((circuit.operations.len() as u64).to_le_bytes());
-
     for operation in &circuit.operations {
-        match operation {
-            Operation::Gate(gate) => {
-                hash.update([0]);
-                hash.update([gate_id(gate.gate)]);
-                put_u32s(&mut hash, &gate.targets);
-                if gate.parameter_values.is_empty() {
-                    hash.update([0]);
-                    hash.update((gate.params.len() as u64).to_le_bytes());
-                    for parameter in &gate.params {
-                        hash.update([match parameter.parameter_type {
-                            quosep_qci::ParameterType::AngleF64Rad => 0,
-                        }]);
-                        hash.update(parameter.value.to_bits().to_le_bytes());
-                    }
-                } else {
-                    hash.update([1]);
-                    hash.update((gate.parameter_values.len() as u64).to_le_bytes());
-                    for parameter in &gate.parameter_values {
-                        match parameter {
-                            quosep_qci::ParameterValue::Numeric(parameter) => {
-                                hash.update([0]);
-                                hash.update([match parameter.parameter_type {
-                                    quosep_qci::ParameterType::AngleF64Rad => 0,
-                                }]);
-                                hash.update(parameter.value.to_bits().to_le_bytes());
-                            }
-                            quosep_qci::ParameterValue::Expression(expression) => {
-                                hash.update([1]);
-                                put_string(&mut hash, &format!("{expression:?}"));
-                            }
-                        }
-                    }
-                }
-                hash.update((gate.controls.len() as u64).to_le_bytes());
-                for control in &gate.controls {
-                    hash.update(control.qubit.to_le_bytes());
-                    hash.update([u8::from(control.value)]);
-                }
-                put_optional_string(&mut hash, gate.op_id.as_deref());
-            }
-            Operation::Measure {
-                qubit,
-                target,
-                op_id,
-            } => {
-                hash.update([1]);
-                hash.update(qubit.to_le_bytes());
-                hash.update(target.to_le_bytes());
-                put_optional_string(&mut hash, op_id.as_deref());
-            }
-            Operation::Reset { qubit, op_id } => {
-                hash.update([2]);
-                hash.update(qubit.to_le_bytes());
-                put_optional_string(&mut hash, op_id.as_deref());
-            }
-            Operation::Barrier { qubits, op_id } => {
-                hash.update([3]);
-                put_u32s(&mut hash, qubits);
-                put_optional_string(&mut hash, op_id.as_deref());
-            }
+        hash_operation(&mut hash, operation);
+    }
+    hash.update((circuit.blocks.len() as u64).to_le_bytes());
+    for block in &circuit.blocks {
+        hash.update((block.operations.len() as u64).to_le_bytes());
+        for operation in &block.operations {
+            hash_operation(&mut hash, operation);
         }
     }
     hash.finalize().into()
