@@ -109,3 +109,6 @@ cargo test --all-targets
 ```
 
 A `OneMinimal` result means every enabled atomic reduction from the final circuit was checked and rejected by the configured oracle. It does not mean globally minimum. If a budget, cancellation, or unresolved inconclusive observation prevents full verification, the result is `Incomplete`.
+
+
+QShrink currently rejects circuits containing QCI operation blocks (`dynamic.classical_if`). Its deletion and proof-rewrite operators do not yet preserve branch reachability or classical-condition semantics. The public circuit fingerprint does include the full block arena.
