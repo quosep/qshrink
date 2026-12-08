@@ -1,4 +1,4 @@
-//! Conservative backward causal-cone analysis for QCI 1.0 circuits.
+//! Conservative backward causal-cone analysis for QCI 0.4 circuits.
 //!
 //! The analyzer identifies operations that may influence explicitly selected
 //! quantum or classical outputs. Its reduced circuit is only a candidate:
@@ -259,6 +259,7 @@ pub fn analyze_causal_cone(
                     qubits.iter().any(|q| live_qubits.contains(q))
                 }
             }
+            Operation::IfElse { .. } => true,
         };
 
         if is_live {
