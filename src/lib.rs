@@ -890,9 +890,13 @@ fn is_qubit_referenced(circuit: &Circuit, qubit: u32) -> bool {
         Operation::IfElse { .. } => true,
     }) || circuit.blocks.iter().any(|block| {
         block.operations.iter().any(|operation| match operation {
-            Operation::Gate(gate) => gate.targets.contains(&qubit)
-                || gate.controls.iter().any(|control| control.qubit == qubit),
-            Operation::Measure { qubit: used, .. } | Operation::Reset { qubit: used, .. } => *used == qubit,
+            Operation::Gate(gate) => {
+                gate.targets.contains(&qubit)
+                    || gate.controls.iter().any(|control| control.qubit == qubit)
+            }
+            Operation::Measure { qubit: used, .. } | Operation::Reset { qubit: used, .. } => {
+                *used == qubit
+            }
             Operation::Barrier { qubits, .. } => qubits.is_empty() || qubits.contains(&qubit),
             Operation::IfElse { .. } => true,
         })
@@ -936,17 +940,27 @@ fn remove_qubit(circuit: &Circuit, removed: u32) -> Circuit {
             match operation {
                 Operation::Gate(gate) => {
                     for target in &mut gate.targets {
-                        if *target > removed { *target -= 1; }
+                        if *target > removed {
+                            *target -= 1;
+                        }
                     }
                     for control in &mut gate.controls {
-                        if control.qubit > removed { control.qubit -= 1; }
+                        if control.qubit > removed {
+                            control.qubit -= 1;
+                        }
                     }
                 }
                 Operation::Measure { qubit, .. } | Operation::Reset { qubit, .. } => {
-                    if *qubit > removed { *qubit -= 1; }
+                    if *qubit > removed {
+                        *qubit -= 1;
+                    }
                 }
                 Operation::Barrier { qubits, .. } => {
-                    for qubit in qubits { if *qubit > removed { *qubit -= 1; } }
+                    for qubit in qubits {
+                        if *qubit > removed {
+                            *qubit -= 1;
+                        }
+                    }
                 }
                 Operation::IfElse { .. } => {}
             }
@@ -1053,7 +1067,11 @@ fn hash_operation(hash: &mut Sha256, operation: &Operation) {
             }
             put_optional_string(hash, gate.op_id.as_deref());
         }
-        Operation::Measure { qubit, target, op_id } => {
+        Operation::Measure {
+            qubit,
+            target,
+            op_id,
+        } => {
             hash.update([1]);
             hash.update(qubit.to_le_bytes());
             hash.update(target.to_le_bytes());
@@ -1069,7 +1087,12 @@ fn hash_operation(hash: &mut Sha256, operation: &Operation) {
             put_u32s(hash, qubits);
             put_optional_string(hash, op_id.as_deref());
         }
-        Operation::IfElse { condition, then_block, else_block, op_id } => {
+        Operation::IfElse {
+            condition,
+            then_block,
+            else_block,
+            op_id,
+        } => {
             hash.update([4]);
             put_string(hash, &format!("{condition:?}"));
             hash.update(then_block.to_le_bytes());
