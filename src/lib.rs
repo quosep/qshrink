@@ -548,7 +548,7 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
     })
 }
 
-/// Shrinks a QCI 1.1 straight-line circuit while preserving the caller's FAIL outcome.
+/// Shrinks a QCI 0.4.0 straight-line circuit while preserving the caller's FAIL outcome.
 ///
 /// Range deletion is a search heuristic. A completed result additionally checks every
 /// single-operation deletion and every single currently-unused-qubit removal.
