@@ -4,11 +4,11 @@ QShrink minimizes QCI circuits while preserving a caller-defined failure oracle.
 
 ## Current status
 
-QShrink targets the QCI SemVer 0.3.0 straight-line model. Circuit fingerprints use version 2 and include both numeric and symbolic parameter representations. QCI symbolic parameters are preserved by deletion-based shrinking; proof rewrites remain unavailable for circuits requiring `parameters.symbolic` until the proof context is extended.
+QShrink targets the QCI SemVer 0.4.0 straight-line model. Circuit fingerprints use version 2 and include both numeric and symbolic parameter representations. QCI symbolic parameters are preserved by deletion-based shrinking; proof rewrites remain unavailable for circuits requiring `parameters.symbolic` until the proof context is extended.
 
 A sample regression fixture is available at [fixtures/differential/qsim-injected-mismatch.toml](fixtures/differential/qsim-injected-mismatch.toml).
 
-The implementation targets the QCI SemVer 0.3.0 straight-line core:
+The implementation targets the QCI SemVer 0.4.0 straight-line core:
 
 - `Gate`
 - `Measure`
