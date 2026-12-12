@@ -3,14 +3,16 @@ name = "quosep-qshrink"
 version = "0.4.4"
 edition = "2021"
 description = "Failure-preserving quantum circuit shrinking for Quosep"
+repository = "https://github.com/quosep/qshrink"
+license = "Apache-2.0"
 
 [dependencies]
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "31eeebd29d24e749f08ff4d49d131dfb54da0ba7", default-features = false }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "ea123a45d304829596cdef2fa8a951cbdd8f5027" }
+quosep-qci = { version = "0.4.0", git = "https://github.com/quosep/qci", rev = "31eeebd29d24e749f08ff4d49d131dfb54da0ba7", default-features = false }
+quosep-qproof-catalog = { version = "0.3.0", git = "https://github.com/quosep/qproof", rev = "ea123a45d304829596cdef2fa8a951cbdd8f5027" }
 sha2 = "0.10"
 thiserror = "2"
 
 [dev-dependencies]
 proptest = "1"
-quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "69ad4cb9cf0ae3833f5e65fa56848e4a7f3feb4f" }
+quosep-qsim = { version = "0.4.0", git = "https://github.com/quosep/qsim", rev = "69ad4cb9cf0ae3833f5e65fa56848e4a7f3feb4f" }
 toml = "0.8"
